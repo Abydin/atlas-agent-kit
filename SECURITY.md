@@ -6,13 +6,13 @@ This project is pre-1.0. Only the latest commit on the default branch is support
 
 ## Reporting a vulnerability
 
-Please do not open a public issue for a security problem. Use your hosting provider's private vulnerability reporting for this repository if it is enabled, or contact the maintainers privately through the address listed on the repository profile. Include:
+Report privately using GitHub's "Report a vulnerability" (private vulnerability reporting) on the repository's Security tab. Do not open public issues for vulnerabilities. Include:
 
 - what you found and where (file and line if you can),
 - how to reproduce it,
 - the impact you think it has.
 
-Expect an acknowledgement within a week. There is no bug bounty.
+Responses are best effort, with no SLA. There is no bug bounty.
 
 ## Threat model in short
 

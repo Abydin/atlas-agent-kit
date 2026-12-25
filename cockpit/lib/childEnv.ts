@@ -53,6 +53,12 @@ export function captureApproverToken(): void {
   if (envToken !== undefined || file !== undefined) {
     g[KEY] = { envToken: envToken ?? null, file: file ?? null };
   }
+  if (file !== undefined && !readTokenFile(file)) {
+    // Never log the token or its value, only that the configured file is unusable.
+    console.warn(
+      "cockpit: COCKPIT_APPROVER_TOKEN_FILE is set but unusable (missing, empty, a symlink, not a regular file, not owned by this user, or group/world readable); every approval will be denied",
+    );
+  }
   for (const k of CHILD_ENV_DENY) delete process.env[k];
 }
 
@@ -66,7 +72,7 @@ function readTokenFile(file: string): string {
   try {
     const l = lstatSync(file);
     if (l.isSymbolicLink() || !l.isFile()) return "";
-    fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW);
+    fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     const st = fstatSync(fd);
     if (!st.isFile() || (st.mode & 0o077) !== 0) return "";
     if (typeof process.getuid === "function" && st.uid !== process.getuid()) return "";

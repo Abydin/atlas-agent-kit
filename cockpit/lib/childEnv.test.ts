@@ -135,6 +135,31 @@ describe("getApproverState", () => {
     expect(getApproverState().token).toBe("filetok");
   });
 
+  it("refuses a FIFO without blocking", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "tok-"));
+    const f = path.join(dir, "fifo");
+    execFileSync("/usr/bin/mkfifo", [f]);
+    process.env.COCKPIT_APPROVER_TOKEN_FILE = f;
+    expect(getApproverState()).toEqual({ enabled: true, token: "" });
+  });
+
+  it("warns once at startup, without any token value, when the file is unusable", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    process.env.COCKPIT_APPROVER_TOKEN_FILE = tokenFile("supersecretvalue", 0o644);
+    captureApproverToken();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).not.toContain("supersecretvalue");
+    warn.mockRestore();
+  });
+
+  it("does not warn for a valid file", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    process.env.COCKPIT_APPROVER_TOKEN_FILE = tokenFile("ok-token");
+    captureApproverToken();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it("denies for an empty or whitespace env token", () => {
     for (const v of ["", "   "]) {
       process.env.COCKPIT_APPROVER_TOKEN = v;

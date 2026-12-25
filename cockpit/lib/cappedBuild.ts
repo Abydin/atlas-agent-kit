@@ -212,9 +212,9 @@ export function cappedGitEnv(): Record<string, string> {
     SSH_ASKPASS: "/usr/bin/false",
     GIT_CONFIG_NOSYSTEM: "1",
     GIT_AUTHOR_NAME: "Atlas capped-build",
-    GIT_AUTHOR_EMAIL: "capped-build@example.invalid",
+    GIT_AUTHOR_EMAIL: "",
     GIT_COMMITTER_NAME: "Atlas capped-build",
-    GIT_COMMITTER_EMAIL: "capped-build@example.invalid",
+    GIT_COMMITTER_EMAIL: "",
     // Marker the repo git hooks key off (.git/hooks/pre-commit, pre-push) so they
     // refuse protected-branch commits / any push from a capped-build dispatch WITHOUT
     // blocking the user's own normal commits/pushes on master (which carry no marker).

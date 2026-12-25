@@ -17,6 +17,7 @@ Thanks for looking. This project is small and opinionated, so a short note befor
 cd cockpit
 pnpm install --frozen-lockfile
 pnpm test
+pnpm lint
 pnpm build
 
 # python
@@ -28,10 +29,14 @@ ATLAS_HOME="$PWD" python3 -m pytest -q scripts facade
 
 ## Pull requests
 
-- One logical change per PR, with tests. A bug fix starts with a failing test.
-- Run the test suites above before opening the PR. Say in the description what you ran.
+Issues are disabled. Contributions are pull requests only, small and focused: one logical change per PR, with tests (a bug fix starts with a failing test).
+
+- Before opening a PR, run `pnpm test`, `pnpm lint` (0 errors) and the Python suites above, and say in the description what you ran.
 - Update `docs/` when you change behavior that a doc describes.
-- Security issues: do not open a public issue. See `SECURITY.md`.
+- No personal data in commits (names, emails, hostnames, paths, tokens).
+- Security problems: do not open a PR or issue. See `SECURITY.md`.
+- This is an early reference toolkit with no support promise. PRs may be slow to get a reply or may be declined.
+- By contributing you agree your work is licensed under the MIT licence in `LICENSE`.
 
 ## Adding an agent role
 
