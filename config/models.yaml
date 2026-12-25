@@ -1,0 +1,84 @@
+# Atlas model registry - the SWITCHBOARD.
+# Three access modes; the router (LiteLLM, Slice 4) picks by task + cost/availability.
+#   local  = on-device Ollama (free, private, weaker)     endpoint: http://localhost:11434
+#   online = subscription (flat fee / weekly cap)          e.g. Claude Code / claude.ai login
+#   api    = pay-per-token cloud key (scales with money)   OpenAI- or Anthropic-compatible
+# Switching mechanics: Claude Code -> ANTHROPIC_BASE_URL + --model ; Open WebUI -> add each as a
+# connection, pick in dropdown ; programmatic -> LiteLLM unifies all behind one endpoint.
+# STATUS: registry draft. Keys NOT set. Router not built yet.
+
+models:
+  # ---------- LOCAL (Ollama · free · private) ----------
+  - id: qwen3-local
+    mode: local
+    model: qwen3:8b
+    endpoint: http://localhost:11434
+    cost: free
+    use: routine / private / offline worker  # NOTE: 8B too weak to *be* Atlas
+  - id: deepseek-r1-local
+    mode: local
+    model: deepseek-r1:latest
+    endpoint: http://localhost:11434
+    cost: free
+    use: local reasoning fallback
+
+  # ---------- ONLINE (subscription · flat cost · weekly cap) ----------
+  - id: claude-sub
+    mode: online
+    model: claude (via Claude Code / claude.ai login)
+    auth: subscription           # your existing plan; weekly limit
+    cost: flat (capped)
+    use: PRIMARY brain - real Atlas, quality reasoning
+
+  # ---------- API (pay-per-token cloud keys · none set yet) ----------
+  - id: deepseek-v4
+    mode: api
+    model: deepseek-v4
+    endpoint: https://api.deepseek.com/v1   # OpenAI-compatible
+    auth_env: DEEPSEEK_API_KEY              # not set
+    cost: ~$0.28 / $2.48 per Mtok
+    use: cheap heavy coding - first paid $ to spend
+  - id: kimi-k2.6
+    mode: api
+    model: kimi-k2.6
+    endpoint: https://api.moonshot.ai/v1    # OpenAI-compatible
+    auth_env: MOONSHOT_API_KEY              # not set
+    cost: cheap
+    use: long-horizon agent + vision
+  - id: minimax-m3
+    mode: api
+    model: minimax-m3
+    auth_env: MINIMAX_API_KEY               # not set
+    cost: $0.60 / $2.40 per Mtok
+    use: coding + 1M ctx + native image/video in one model
+  - id: claude-api
+    mode: api
+    model: claude-opus-4-8
+    auth_env: ANTHROPIC_API_KEY             # not set
+    cost: per-token
+    use: top quality when subscription is capped and you'll pay
+
+  # ---------- FREE-WEB (free hosted · rate-limited · free account, no per-token cost) ----------
+  - id: openrouter-free
+    mode: free-web
+    model: <pick a ':free' model>           # e.g. a free OpenRouter model id
+    endpoint: https://openrouter.ai/api/v1  # OpenAI-compatible
+    auth_env: OPENROUTER_API_KEY            # free account; not set
+    cost: free (rate-limited)
+    use: zero-budget CLOUD fallback - stronger than local 8B, still free
+  - id: gemini-free
+    mode: free-web
+    model: gemini-2.5-flash
+    endpoint: https://generativelanguage.googleapis.com
+    auth_env: GEMINI_API_KEY                # free tier; not set
+    cost: free-tier (rate-limited)
+    use: zero-budget multimodal fallback
+
+# modes recap: local (free/private) · free-web (free cloud, rate-limited) · online (subscription, capped) · api (per-token)
+# Default routing intent (rules-first, Slice 4):
+#   private/routine/offline    -> local
+#   quality reasoning, normal  -> online (subscription) until capped
+#   subscription capped + $0   -> free-web (openrouter/gemini) -> else local
+#   subscription capped + $     -> api (deepseek cheapest)
+#   coding-heavy + budget       -> api: deepseek-v4 / minimax-m3
+#   vision / very long context  -> api: kimi-k2.6 / minimax-m3  (or gemini-free if $0)

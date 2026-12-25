@@ -1,0 +1,4 @@
+{
+  "_doc": "Capability gaps reported by agents. Empty by default.",
+  "gaps": []
+}

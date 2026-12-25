@@ -1,0 +1,1314 @@
+{
+  "meta": {
+    "generated": "2026-06-25",
+    "note": "Atlas cockpit Models room data layer. Research by Hermes, task t-097. Prices USD per million tokens. Confirmed data from official pricing pages and web research June 2026. Fields marked uncertain in notes. Pantheon runtime: agents run in-session via Claude Code Agent tool = subscription cost, not per-API-token billing. pantheon_recommendations refer to ideal model per agent for direct API calls or external agent invocation.",
+    "or_free_rate_limits": "20 req/min, 200 req/day across all :free models",
+    "or_paid_pricing": "OpenRouter passes through provider prices at cost; 5.5% fee on credit purchases only, not per-token",
+    "sources": [
+      "https://artificialanalysis.ai/leaderboards/models",
+      "https://costgoat.com/pricing/openrouter-free-models",
+      "https://openrouter.ai/models",
+      "https://openrouter.ai/blog/tutorials/free-llm-apis-compared/",
+      "https://openrouter.ai/announcements/gpt55-cost-analysis",
+      "https://localaimaster.com/blog/best-ollama-models",
+      "https://www.morphllm.com/best-ollama-models",
+      "https://www.morphllm.com/ollama-embedding-models",
+      "https://ollama.com/library/nomic-embed-text",
+      "https://ollama.com/library/mxbai-embed-large",
+      "https://localllm.in/blog/ollama-vram-requirements-for-local-llms",
+      "https://pricepertoken.com/pricing-page/provider/openai",
+      "https://pricepertoken.com/pricing-page/model/google-gemini-3.5-flash",
+      "https://pricepertoken.com/pricing-page/model/google-gemini-2.5-pro",
+      "https://www.verdent.ai/guides/deepseek-v4-pricing-api-migration-2026",
+      "https://api-docs.deepseek.com/quick_start/pricing",
+      "https://tokenmix.ai/blog/gemini-3-5-pro-release-date-google-io-2026",
+      "bundled:claude-api skill (2026-06-04 cache)"
+    ]
+  },
+  "models": [
+    {
+      "id": "anthropic-claude-fable-5",
+      "slug": "claude-fable-5",
+      "provider": "anthropic",
+      "display_name": "Claude Fable 5",
+      "context_window": 1000000,
+      "input_per_mtok": 10.0,
+      "output_per_mtok": 50.0,
+      "tier": "frontier",
+      "strengths": [
+        "reasoning",
+        "long-context",
+        "agentic",
+        "coding"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Most capable widely-released Anthropic model. Thinking always on; omit thinking param. Refusal stop_reason possible. 128K max output. 30-day data retention required. No assistant prefill.",
+      "source": "bundled:claude-api skill"
+    },
+    {
+      "id": "anthropic-claude-mythos-5",
+      "slug": "claude-mythos-5",
+      "provider": "anthropic",
+      "display_name": "Claude Mythos 5",
+      "context_window": 1000000,
+      "input_per_mtok": 10.0,
+      "output_per_mtok": 50.0,
+      "tier": "frontier",
+      "strengths": [
+        "reasoning",
+        "long-context",
+        "agentic",
+        "coding"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Project Glasswing only. Same API surface and pricing as Claude Fable 5. Successor to claude-mythos-preview.",
+      "source": "bundled:claude-api skill"
+    },
+    {
+      "id": "anthropic-claude-opus-4-8",
+      "slug": "claude-opus-4-8",
+      "provider": "anthropic",
+      "display_name": "Claude Opus 4.8",
+      "context_window": 1000000,
+      "input_per_mtok": 5.0,
+      "output_per_mtok": 25.0,
+      "tier": "frontier",
+      "strengths": [
+        "reasoning",
+        "long-context",
+        "agentic",
+        "coding",
+        "analysis"
+      ],
+      "speed_tok_s": 62,
+      "free": false,
+      "size_gb": null,
+      "notes": "Atlas default for high-reasoning tasks (Athena, Phobos). Adaptive thinking on 4.6+ models. Speed 62 tok/s from artificialanalysis.ai.",
+      "source": "bundled:claude-api skill; artificialanalysis.ai"
+    },
+    {
+      "id": "anthropic-claude-opus-4-7",
+      "slug": "claude-opus-4-7",
+      "provider": "anthropic",
+      "display_name": "Claude Opus 4.7",
+      "context_window": 1000000,
+      "input_per_mtok": 5.0,
+      "output_per_mtok": 25.0,
+      "tier": "frontier",
+      "strengths": [
+        "reasoning",
+        "long-context",
+        "agentic",
+        "coding"
+      ],
+      "speed_tok_s": 47,
+      "free": false,
+      "size_gb": null,
+      "notes": "Prior Opus generation. Same price as 4.8. Speed 47 tok/s from artificialanalysis.ai.",
+      "source": "bundled:claude-api skill; artificialanalysis.ai"
+    },
+    {
+      "id": "anthropic-claude-opus-4-6",
+      "slug": "claude-opus-4-6",
+      "provider": "anthropic",
+      "display_name": "Claude Opus 4.6",
+      "context_window": 1000000,
+      "input_per_mtok": 5.0,
+      "output_per_mtok": 25.0,
+      "tier": "frontier",
+      "strengths": [
+        "reasoning",
+        "long-context",
+        "coding"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Current session model for Hermes (claude-sonnet-4-6 per system prompt note). Older Opus generation.",
+      "source": "bundled:claude-api skill"
+    },
+    {
+      "id": "anthropic-claude-sonnet-4-6",
+      "slug": "claude-sonnet-4-6",
+      "provider": "anthropic",
+      "display_name": "Claude Sonnet 4.6",
+      "context_window": 1000000,
+      "input_per_mtok": 3.0,
+      "output_per_mtok": 15.0,
+      "tier": "mid",
+      "strengths": [
+        "coding",
+        "general",
+        "speed",
+        "cost-efficiency"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Atlas default workhorse for most agents. Subscription-included on MAX plan = $0 per-call when running in-session via Agent tool. Best value Claude for build/research/comms tasks.",
+      "source": "bundled:claude-api skill"
+    },
+    {
+      "id": "anthropic-claude-haiku-4-5",
+      "slug": "claude-haiku-4-5",
+      "provider": "anthropic",
+      "display_name": "Claude Haiku 4.5",
+      "context_window": 200000,
+      "input_per_mtok": 1.0,
+      "output_per_mtok": 5.0,
+      "tier": "small",
+      "strengths": [
+        "speed",
+        "cost-efficiency",
+        "simple-tasks",
+        "classification"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Cheapest Anthropic model. 200K context (smaller than Sonnet/Opus). Good for mechanical tasks: memory writes (Mnemosyne), maintenance checks (Hestia), classification.",
+      "source": "bundled:claude-api skill"
+    },
+    {
+      "id": "openai-gpt-5-5",
+      "slug": "gpt-5.5",
+      "provider": "openai",
+      "display_name": "GPT-5.5",
+      "context_window": 922000,
+      "input_per_mtok": 5.0,
+      "output_per_mtok": 30.0,
+      "tier": "frontier",
+      "strengths": [
+        "reasoning",
+        "general",
+        "coding",
+        "multimodal"
+      ],
+      "speed_tok_s": 69,
+      "free": false,
+      "size_gb": null,
+      "notes": "OpenAI frontier model. Context 922K (not 1M, confirmed from artificialanalysis.ai leaderboard). Speed ~69 tok/s. Intelligence score 55 on AA (vs Opus 4.8 at 56). GPT-5.5 Pro variant at $30/$180 for max reasoning. 2x price increase over GPT-5.4.",
+      "source": "https://openrouter.ai/announcements/gpt55-cost-analysis; https://www.morphllm.com/openai-api-pricing; artificialanalysis.ai"
+    },
+    {
+      "id": "openai-gpt-4-1",
+      "slug": "gpt-4.1",
+      "provider": "openai",
+      "display_name": "GPT-4.1",
+      "context_window": 1000000,
+      "input_per_mtok": 2.0,
+      "output_per_mtok": 8.0,
+      "tier": "mid",
+      "strengths": [
+        "coding",
+        "general",
+        "cost-efficiency",
+        "long-context"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Strong value at $2/$8. 75% cache discount ($0.50 cached). 1M context. Good OR paid alternative to Claude Sonnet.",
+      "source": "https://pricepertoken.com/pricing-page/provider/openai"
+    },
+    {
+      "id": "openai-gpt-4-1-mini",
+      "slug": "gpt-4.1-mini",
+      "provider": "openai",
+      "display_name": "GPT-4.1 Mini",
+      "context_window": 1000000,
+      "input_per_mtok": 0.4,
+      "output_per_mtok": 1.6,
+      "tier": "small",
+      "strengths": [
+        "speed",
+        "cost-efficiency",
+        "general"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Cheapest capable OpenAI model. $0.40/$1.60. Nano tier at $0.10/$0.40 also exists. Good for high-volume, low-stakes tasks.",
+      "source": "https://pricepertoken.com/pricing-page/provider/openai"
+    },
+    {
+      "id": "openai-o3",
+      "slug": "o3",
+      "provider": "openai",
+      "display_name": "o3",
+      "context_window": 200000,
+      "input_per_mtok": 2.0,
+      "output_per_mtok": 8.0,
+      "tier": "mid",
+      "strengths": [
+        "reasoning",
+        "math",
+        "coding",
+        "science"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Reasoning model. 80% price cut in early 2026 from $10/$40 to $2/$8. Context 200K (uncertain, check platform.openai.com). Purpose-built for multi-step reasoning.",
+      "source": "https://pricepertoken.com/pricing-page/provider/openai; https://pecollective.com/tools/openai-api-pricing/"
+    },
+    {
+      "id": "google-gemini-3-5-flash",
+      "slug": "gemini-3.5-flash",
+      "provider": "google",
+      "display_name": "Gemini 3.5 Flash",
+      "context_window": 1000000,
+      "input_per_mtok": 1.5,
+      "output_per_mtok": 9.0,
+      "tier": "mid",
+      "strengths": [
+        "coding",
+        "agentic",
+        "long-context",
+        "speed",
+        "multimodal"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Launched May 19, 2026 at Google I/O. Beats Gemini 3.1 Pro on coding/agentic benchmarks at lower price. 25% cheaper than 3.1 Pro. Free tier available (Google AI Studio, reduced quota). Best Google value play.",
+      "source": "https://tokenmix.ai/blog/gemini-3-5-pro-release-date-google-io-2026; https://openrouter.ai/google/gemini-3.5-flash"
+    },
+    {
+      "id": "google-gemini-3-1-pro",
+      "slug": "gemini-3.1-pro",
+      "provider": "google",
+      "display_name": "Gemini 3.1 Pro",
+      "context_window": 1000000,
+      "input_per_mtok": 2.0,
+      "output_per_mtok": 12.0,
+      "tier": "frontier",
+      "strengths": [
+        "reasoning",
+        "long-context",
+        "coding",
+        "multimodal"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Google frontier Pro model. $2/$18 for prompts >200K tokens. 50% off via Batch mode. No free tier (Pro removed from free tier April 2026). Superseded by Gemini 3.5 Flash on agentic benchmarks.",
+      "source": "https://devtk.ai/en/blog/gemini-api-pricing-guide-2026/"
+    },
+    {
+      "id": "google-gemini-2-5-pro",
+      "slug": "gemini-2.5-pro",
+      "provider": "google",
+      "display_name": "Gemini 2.5 Pro",
+      "context_window": 1048576,
+      "input_per_mtok": 1.25,
+      "output_per_mtok": 10.0,
+      "tier": "mid",
+      "strengths": [
+        "reasoning",
+        "long-context",
+        "analysis"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Strong value at $1.25 input. Context 1,048,576 (exact, confirmed from OR page). 65,536 max output.",
+      "source": "https://openrouter.ai/google/gemini-2.5-pro; https://pricepertoken.com/pricing-page/model/google-gemini-2.5-pro"
+    },
+    {
+      "id": "google-gemini-2-5-flash",
+      "slug": "gemini-2.5-flash",
+      "provider": "google",
+      "display_name": "Gemini 2.5 Flash",
+      "context_window": 1000000,
+      "input_per_mtok": 0.3,
+      "output_per_mtok": 2.5,
+      "tier": "small",
+      "strengths": [
+        "speed",
+        "cost-efficiency",
+        "general",
+        "multimodal"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Excellent value. Free tier available via Google AI Studio. Multimodal (text, images, audio). 1M context.",
+      "source": "https://pricepertoken.com/pricing-page/model/google-gemini-2.5-flash"
+    },
+    {
+      "id": "google-gemini-2-5-flash-lite",
+      "slug": "gemini-2.5-flash-lite",
+      "provider": "google",
+      "display_name": "Gemini 2.5 Flash Lite",
+      "context_window": 1000000,
+      "input_per_mtok": 0.1,
+      "output_per_mtok": 0.4,
+      "tier": "small",
+      "strengths": [
+        "speed",
+        "cost-efficiency",
+        "simple-tasks"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Ultra-cheap. Fills old Gemini Flash price point. Good for classification and simple extraction at scale.",
+      "source": "https://devtk.ai/en/blog/gemini-api-pricing-guide-2026/"
+    },
+    {
+      "id": "deepseek-v4-flash",
+      "slug": "deepseek-v4-flash",
+      "provider": "deepseek",
+      "display_name": "DeepSeek V4 Flash",
+      "context_window": 1000000,
+      "input_per_mtok": 0.14,
+      "output_per_mtok": 0.28,
+      "tier": "small",
+      "strengths": [
+        "coding",
+        "reasoning",
+        "cost-efficiency",
+        "long-context"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Launched April 24, 2026. 384K max output. Direct API pricing. On OpenRouter: $0.089/$0.224 (slightly cheaper). Native reasoning chain. Cache miss: $0.14; cached read: $0.0028.",
+      "source": "https://www.verdent.ai/guides/deepseek-v4-pricing-api-migration-2026; https://api-docs.deepseek.com/quick_start/pricing"
+    },
+    {
+      "id": "deepseek-v4-pro",
+      "slug": "deepseek-v4-pro",
+      "provider": "deepseek",
+      "display_name": "DeepSeek V4 Pro",
+      "context_window": 1000000,
+      "input_per_mtok": 1.74,
+      "output_per_mtok": 3.48,
+      "tier": "mid",
+      "strengths": [
+        "coding",
+        "reasoning",
+        "long-context",
+        "analysis"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Standard rate $1.74/$3.48. 75% promo discount available periodically ($0.435/$0.87). On OpenRouter promo rate: $0.435/$0.87. Launched April 24, 2026.",
+      "source": "https://pricepertoken.com/pricing-page/model/deepseek-deepseek-v4-pro"
+    },
+    {
+      "id": "or-free-gemma-4-31b",
+      "slug": "google/gemma-4-31b-it:free",
+      "provider": "openrouter_free",
+      "display_name": "Gemma 4 31B Instruct (free)",
+      "context_window": 262144,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "general",
+        "instruction-following"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "Google Gemma 4. 262K context. Rate: 20 req/min, 200 req/day.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models"
+    },
+    {
+      "id": "or-free-nemotron-3-super-120b",
+      "slug": "nvidia/nemotron-3-super-120b-a12b:free",
+      "provider": "openrouter_free",
+      "display_name": "Nemotron 3 Super 120B (free)",
+      "context_window": 1000000,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "general",
+        "long-context",
+        "large-model"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "NVIDIA 120B MoE (12B active). 1M context for free. Rate: 20 req/min, 200 req/day.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models"
+    },
+    {
+      "id": "or-free-gpt-oss-120b",
+      "slug": "openai/gpt-oss-120b:free",
+      "provider": "openrouter_free",
+      "display_name": "GPT-OSS 120B (free)",
+      "context_window": 131072,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "general",
+        "coding"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "Atlas capped fallback model (see memory reference-claude-plan-max). OpenAI open-source model. 128K context. Rate: 20 req/min, 200 req/day.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models"
+    },
+    {
+      "id": "or-free-gemma-4-26b",
+      "slug": "google/gemma-4-26b-a4b-it:free",
+      "provider": "openrouter_free",
+      "display_name": "Gemma 4 26B A4B Instruct (free)",
+      "context_window": 262144,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "general",
+        "instruction-following"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "Google Gemma 4 MoE (4B active). 262K context. Compact but capable.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models"
+    },
+    {
+      "id": "or-free-qwen3-coder",
+      "slug": "qwen/qwen3-coder:free",
+      "provider": "openrouter_free",
+      "display_name": "Qwen3 Coder (free)",
+      "context_window": 1000000,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "coding",
+        "long-context"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "Best free coding model on OpenRouter as of June 2026. 1M context. State-of-the-art code generation. Strong for long-context code comprehension.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models; https://openrouter.ai/blog/tutorials/free-llm-apis-compared/"
+    },
+    {
+      "id": "or-free-gpt-oss-20b",
+      "slug": "openai/gpt-oss-20b:free",
+      "provider": "openrouter_free",
+      "display_name": "GPT-OSS 20B (free)",
+      "context_window": 131072,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "general",
+        "speed"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "OpenAI open-source 20B. 128K context. Faster/lighter than GPT-OSS 120B.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models"
+    },
+    {
+      "id": "or-free-nemotron-nano-30b",
+      "slug": "nvidia/nemotron-3-nano-30b-a3b:free",
+      "provider": "openrouter_free",
+      "display_name": "Nemotron 3 Nano 30B (free)",
+      "context_window": 256000,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "general",
+        "speed"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "NVIDIA 30B MoE (3B active). 256K context.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models"
+    },
+    {
+      "id": "or-free-nemotron-nano-30b-reasoning",
+      "slug": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "provider": "openrouter_free",
+      "display_name": "Nemotron 3 Nano Omni 30B Reasoning (free)",
+      "context_window": 256000,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "reasoning",
+        "general"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "NVIDIA reasoning variant of the 30B nano. 256K context.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models"
+    },
+    {
+      "id": "or-free-qwen3-80b",
+      "slug": "qwen/qwen3-next-80b-a3b-instruct:free",
+      "provider": "openrouter_free",
+      "display_name": "Qwen3 Next 80B A3B Instruct (free)",
+      "context_window": 262144,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "general",
+        "reasoning"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "Qwen3 80B MoE (3B active). 262K context.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models"
+    },
+    {
+      "id": "or-free-nemotron-nano-12b-vl",
+      "slug": "nvidia/nemotron-nano-12b-v2-vl:free",
+      "provider": "openrouter_free",
+      "display_name": "Nemotron Nano 12B VL (free)",
+      "context_window": 128000,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "multimodal",
+        "general"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "NVIDIA 12B vision-language model. 128K context.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models"
+    },
+    {
+      "id": "or-free-llama-3-3-70b",
+      "slug": "meta-llama/llama-3.3-70b-instruct:free",
+      "provider": "openrouter_free",
+      "display_name": "Llama 3.3 70B Instruct (free)",
+      "context_window": 131072,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "general",
+        "speed",
+        "coding"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "Solid general-purpose free model. Up to 320 tok/s on Groq. 128K context. Good fallback for fast chat.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models; https://openrouter.ai/blog/tutorials/free-llm-apis-compared/"
+    },
+    {
+      "id": "or-free-nemotron-nano-9b",
+      "slug": "nvidia/nemotron-nano-9b-v2:free",
+      "provider": "openrouter_free",
+      "display_name": "Nemotron Nano 9B (free)",
+      "context_window": 128000,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "general",
+        "speed"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "NVIDIA 9B. 128K context. Lightweight.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models"
+    },
+    {
+      "id": "or-free-llama-3-2-3b",
+      "slug": "meta-llama/llama-3.2-3b-instruct:free",
+      "provider": "openrouter_free",
+      "display_name": "Llama 3.2 3B Instruct (free)",
+      "context_window": 131072,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "speed",
+        "simple-tasks"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "Very small model. 128K context. Good for high-frequency, low-complexity tasks.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models"
+    },
+    {
+      "id": "or-free-lfm-2-5-thinking",
+      "slug": "liquid/lfm-2.5-1.2b-thinking:free",
+      "provider": "openrouter_free",
+      "display_name": "LFM 2.5 1.2B Thinking (free)",
+      "context_window": 33000,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "reasoning",
+        "speed"
+      ],
+      "speed_tok_s": 481,
+      "free": true,
+      "size_gb": null,
+      "notes": "Liquid AI 1.2B with thinking mode. Extremely fast (481 tok/s from AA). 33K context only. Good for lightweight reasoning.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models; artificialanalysis.ai"
+    },
+    {
+      "id": "or-free-lfm-2-5-instruct",
+      "slug": "liquid/lfm-2.5-1.2b-instruct:free",
+      "provider": "openrouter_free",
+      "display_name": "LFM 2.5 1.2B Instruct (free)",
+      "context_window": 33000,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "speed",
+        "simple-tasks"
+      ],
+      "speed_tok_s": 503,
+      "free": true,
+      "size_gb": null,
+      "notes": "Fastest model in the catalog (503 tok/s from AA). 33K context only. Liquid AI. Good for ultra-low-latency simple tasks.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models; artificialanalysis.ai (Mercury 2 at 947 tok/s, LFM2 at 503 are top speed models)"
+    },
+    {
+      "id": "or-free-nemotron-ultra-550b",
+      "slug": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "provider": "openrouter_free",
+      "display_name": "Nemotron 3 Ultra 550B (free)",
+      "context_window": 1000000,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "reasoning",
+        "general",
+        "long-context",
+        "large-model"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "NVIDIA 550B MoE (55B active). 1M context for free. Impressive capability for $0. Rate: 20 req/min, 200 req/day.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models"
+    },
+    {
+      "id": "or-free-laguna-xs",
+      "slug": "poolside/laguna-xs.2:free",
+      "provider": "openrouter_free",
+      "display_name": "Laguna XS.2 (free)",
+      "context_window": 262144,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "coding"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "Poolside AI coding-focused model. 262K context.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models"
+    },
+    {
+      "id": "or-free-laguna-m",
+      "slug": "poolside/laguna-m.1:free",
+      "provider": "openrouter_free",
+      "display_name": "Laguna M.1 (free)",
+      "context_window": 262144,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "coding"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "Poolside AI medium coding model. 262K context.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models"
+    },
+    {
+      "id": "or-free-north-mini-code",
+      "slug": "cohere/north-mini-code:free",
+      "provider": "openrouter_free",
+      "display_name": "Cohere North Mini Code (free)",
+      "context_window": 256000,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "coding"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "Cohere coding model. 256K context.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models"
+    },
+    {
+      "id": "or-free-hermes-3-405b",
+      "slug": "nousresearch/hermes-3-llama-3.1-405b:free",
+      "provider": "openrouter_free",
+      "display_name": "Hermes 3 Llama 3.1 405B (free)",
+      "context_window": 131072,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "general",
+        "reasoning",
+        "instruction-following"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "Nous Research fine-tune on Llama 3.1 405B. Strong general model. 128K context.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models"
+    },
+    {
+      "id": "or-free-nemotron-content-safety",
+      "slug": "nvidia/nemotron-3.5-content-safety:free",
+      "provider": "openrouter_free",
+      "display_name": "Nemotron 3.5 Content Safety (free)",
+      "context_window": 128000,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "classification",
+        "safety"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "NVIDIA safety/content-classification model. 128K context. Specialized for content moderation.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models"
+    },
+    {
+      "id": "or-free-dolphin-mistral",
+      "slug": "cognitivecomputations/dolphin-mistral-24b-venice-edition:free",
+      "provider": "openrouter_free",
+      "display_name": "Dolphin Mistral 24B Venice (free)",
+      "context_window": 33000,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "free",
+      "strengths": [
+        "general",
+        "uncensored"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": null,
+      "notes": "24B Mistral fine-tune. 33K context only. Venice edition.",
+      "source": "https://costgoat.com/pricing/openrouter-free-models"
+    },
+    {
+      "id": "or-paid-claude-opus-4-8",
+      "slug": "anthropic/claude-opus-4-8",
+      "provider": "openrouter_paid",
+      "display_name": "Claude Opus 4.8 (via OpenRouter)",
+      "context_window": 1000000,
+      "input_per_mtok": 5.0,
+      "output_per_mtok": 25.0,
+      "tier": "frontier",
+      "strengths": [
+        "reasoning",
+        "long-context",
+        "agentic",
+        "coding"
+      ],
+      "speed_tok_s": 62,
+      "free": false,
+      "size_gb": null,
+      "notes": "Passthrough pricing (same as direct Anthropic). Use OR to access without Anthropic account. OR adds 5.5% credit purchase fee, not per-token.",
+      "source": "https://openrouter.ai/models"
+    },
+    {
+      "id": "or-paid-claude-sonnet-4-6",
+      "slug": "anthropic/claude-sonnet-4-6",
+      "provider": "openrouter_paid",
+      "display_name": "Claude Sonnet 4.6 (via OpenRouter)",
+      "context_window": 1000000,
+      "input_per_mtok": 3.0,
+      "output_per_mtok": 15.0,
+      "tier": "mid",
+      "strengths": [
+        "coding",
+        "general",
+        "cost-efficiency"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Passthrough pricing. Atlas external agent invocation path when not in-session.",
+      "source": "https://openrouter.ai/models"
+    },
+    {
+      "id": "or-paid-gpt-5-5",
+      "slug": "openai/gpt-5.5",
+      "provider": "openrouter_paid",
+      "display_name": "GPT-5.5 (via OpenRouter)",
+      "context_window": 922000,
+      "input_per_mtok": 5.0,
+      "output_per_mtok": 30.0,
+      "tier": "frontier",
+      "strengths": [
+        "reasoning",
+        "general",
+        "coding"
+      ],
+      "speed_tok_s": 69,
+      "free": false,
+      "size_gb": null,
+      "notes": "OpenAI GPT-5.5 via OR. Passthrough pricing.",
+      "source": "https://openrouter.ai/models; https://openrouter.ai/announcements/gpt55-cost-analysis"
+    },
+    {
+      "id": "or-paid-gpt-4-1",
+      "slug": "openai/gpt-4.1",
+      "provider": "openrouter_paid",
+      "display_name": "GPT-4.1 (via OpenRouter)",
+      "context_window": 1000000,
+      "input_per_mtok": 2.0,
+      "output_per_mtok": 8.0,
+      "tier": "mid",
+      "strengths": [
+        "coding",
+        "general",
+        "long-context"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Strong value via OR for OpenAI access without account. Passthrough pricing.",
+      "source": "https://openrouter.ai/models"
+    },
+    {
+      "id": "or-paid-gemini-3-5-flash",
+      "slug": "google/gemini-3.5-flash",
+      "provider": "openrouter_paid",
+      "display_name": "Gemini 3.5 Flash (via OpenRouter)",
+      "context_window": 1000000,
+      "input_per_mtok": 1.5,
+      "output_per_mtok": 9.0,
+      "tier": "mid",
+      "strengths": [
+        "coding",
+        "agentic",
+        "multimodal"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Confirmed on OpenRouter. Passthrough pricing.",
+      "source": "https://openrouter.ai/google/gemini-3.5-flash"
+    },
+    {
+      "id": "or-paid-gemini-2-5-pro",
+      "slug": "google/gemini-2.5-pro",
+      "provider": "openrouter_paid",
+      "display_name": "Gemini 2.5 Pro (via OpenRouter)",
+      "context_window": 1048576,
+      "input_per_mtok": 1.25,
+      "output_per_mtok": 10.0,
+      "tier": "mid",
+      "strengths": [
+        "reasoning",
+        "long-context"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Confirmed on OpenRouter. Passthrough pricing. 1,048,576 token context.",
+      "source": "https://openrouter.ai/google/gemini-2.5-pro"
+    },
+    {
+      "id": "or-paid-deepseek-v4-flash",
+      "slug": "deepseek/deepseek-v4-flash",
+      "provider": "openrouter_paid",
+      "display_name": "DeepSeek V4 Flash (via OpenRouter)",
+      "context_window": 1000000,
+      "input_per_mtok": 0.089,
+      "output_per_mtok": 0.224,
+      "tier": "small",
+      "strengths": [
+        "coding",
+        "reasoning",
+        "cost-efficiency"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Slightly cheaper on OR than direct DeepSeek API ($0.089 vs $0.14 input). 1M context. 1.05M reported on OR.",
+      "source": "https://openrouter.ai/deepseek; https://betonai.net/openrouter-pricing-2026-complete-guide-to-every-model-tier-and-hidden-cost/"
+    },
+    {
+      "id": "or-paid-deepseek-v4-pro",
+      "slug": "deepseek/deepseek-v4-pro",
+      "provider": "openrouter_paid",
+      "display_name": "DeepSeek V4 Pro (via OpenRouter)",
+      "context_window": 1000000,
+      "input_per_mtok": 0.435,
+      "output_per_mtok": 0.87,
+      "tier": "mid",
+      "strengths": [
+        "coding",
+        "reasoning",
+        "analysis"
+      ],
+      "speed_tok_s": null,
+      "free": false,
+      "size_gb": null,
+      "notes": "Promotional rate on OR ($0.435/$0.87 vs $1.74/$3.48 standard). Check if promo is still active.",
+      "source": "https://openrouter.ai/deepseek; https://betonai.net/openrouter-pricing-2026-complete-guide-to-every-model-tier-and-hidden-cost/"
+    },
+    {
+      "id": "ollama-nomic-embed-text",
+      "slug": "nomic-embed-text",
+      "provider": "ollama",
+      "display_name": "nomic-embed-text",
+      "context_window": 8192,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "local",
+      "strengths": [
+        "embedding",
+        "rag",
+        "semantic-search"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": 0.274,
+      "notes": "274MB download. 768 dimensions. Primary embedding model for Atlas memory layer (t-001). Confirmed on ollama.com/library.",
+      "source": "https://ollama.com/library/nomic-embed-text; https://www.morphllm.com/ollama-embedding-models"
+    },
+    {
+      "id": "ollama-mxbai-embed-large",
+      "slug": "mxbai-embed-large",
+      "provider": "ollama",
+      "display_name": "mxbai-embed-large",
+      "context_window": 512,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "local",
+      "strengths": [
+        "embedding",
+        "rag",
+        "high-quality"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": 0.67,
+      "notes": "670MB download. 1024 dimensions (higher quality than nomic). Good for RAG when quality matters more than size.",
+      "source": "https://ollama.com/library/mxbai-embed-large; https://www.morphllm.com/ollama-embedding-models"
+    },
+    {
+      "id": "ollama-all-minilm",
+      "slug": "all-minilm",
+      "provider": "ollama",
+      "display_name": "all-MiniLM",
+      "context_window": 512,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "local",
+      "strengths": [
+        "embedding",
+        "speed",
+        "tiny"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": 0.046,
+      "notes": "46MB. Smallest viable embedding model. Good for t-001 memory layer where every MB counts.",
+      "source": "https://www.morphllm.com/ollama-embedding-models"
+    },
+    {
+      "id": "ollama-qwen3-embedding",
+      "slug": "qwen3-embedding:0.6b",
+      "provider": "ollama",
+      "display_name": "Qwen3 Embedding 0.6B",
+      "context_window": 8192,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "local",
+      "strengths": [
+        "embedding",
+        "rag",
+        "multilingual"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": 0.639,
+      "notes": "639MB. Good multilingual embedding. 8K context window for longer chunks.",
+      "source": "https://www.morphllm.com/ollama-embedding-models"
+    },
+    {
+      "id": "ollama-llama3-2-3b",
+      "slug": "llama3.2:3b",
+      "provider": "ollama",
+      "display_name": "Llama 3.2 3B",
+      "context_window": 128000,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "local",
+      "strengths": [
+        "general",
+        "speed",
+        "small-footprint"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": 2.0,
+      "notes": "2GB. Runs on 8GB RAM, no GPU. General-purpose baseline. Atlas local fallback (LOCAL mode). Device-dependent speed.",
+      "source": "https://localaimaster.com/blog/best-ollama-models; https://webscraft.org/blog/ollama-na-8-gb-ram-yaki-modeli-pratsyuyut-u-2026"
+    },
+    {
+      "id": "ollama-phi4-mini",
+      "slug": "phi4-mini",
+      "provider": "ollama",
+      "display_name": "Phi-4 Mini 3.8B",
+      "context_window": 128000,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "local",
+      "strengths": [
+        "general",
+        "reasoning",
+        "small-footprint"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": 2.5,
+      "notes": "2.5GB. Matches Llama 3.1 8B on MMLU while using 40% less VRAM. ~3GB VRAM needed. Punches above weight.",
+      "source": "https://localaimaster.com/blog/best-ollama-models"
+    },
+    {
+      "id": "ollama-gemma2-2b",
+      "slug": "gemma2:2b",
+      "provider": "ollama",
+      "display_name": "Gemma 2 2B",
+      "context_window": 8192,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "local",
+      "strengths": [
+        "speed",
+        "simple-tasks",
+        "tiny"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": 1.6,
+      "notes": "1.6GB. Speed-focused. Basic tasks. Needs 2GB VRAM.",
+      "source": "https://localaimaster.com/blog/best-ollama-models"
+    },
+    {
+      "id": "ollama-qwen2-5-coder-7b",
+      "slug": "qwen2.5-coder:7b",
+      "provider": "ollama",
+      "display_name": "Qwen 2.5 Coder 7B",
+      "context_window": 128000,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "local",
+      "strengths": [
+        "coding",
+        "speed"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": 5.0,
+      "notes": "~5GB (est). HumanEval 88.4%. Outperforms much larger models on code. ~5GB VRAM needed. Best local coder under 10GB.",
+      "source": "https://localaimaster.com/blog/best-ollama-models"
+    },
+    {
+      "id": "ollama-deepseek-r1-14b",
+      "slug": "deepseek-r1:14b",
+      "provider": "ollama",
+      "display_name": "DeepSeek R1 14B",
+      "context_window": 128000,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "local",
+      "strengths": [
+        "reasoning",
+        "math",
+        "coding"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": 9.0,
+      "notes": "~9GB. 'Best value: strong reasoning at just 9GB VRAM'. Visible chain-of-thought. Good local reasoning fallback.",
+      "source": "https://localaimaster.com/blog/best-ollama-models"
+    },
+    {
+      "id": "ollama-qwen2-5-coder-32b",
+      "slug": "qwen2.5-coder:32b",
+      "provider": "ollama",
+      "display_name": "Qwen 2.5 Coder 32B",
+      "context_window": 128000,
+      "input_per_mtok": 0,
+      "output_per_mtok": 0,
+      "tier": "local",
+      "strengths": [
+        "coding"
+      ],
+      "speed_tok_s": null,
+      "free": true,
+      "size_gb": 20.0,
+      "notes": "~20GB. HumanEval 92.7%. Industry-leading local code generation. Needs 20GB VRAM or large unified memory. Not practical on 16GB M1 Pro.",
+      "source": "https://localaimaster.com/blog/best-ollama-models"
+    }
+  ],
+  "pantheon_recommendations": {
+    "_note": "Atlas agents run in-session via Claude Code Agent tool = subscription cost ($0 per-call on MAX plan). Recommendations below are for: (1) direct API calls from agents, (2) external invocation, (3) fallback chain. Budget-first: subscription > OR free > paid API > local Ollama.",
+    "_fallback_chain": [
+      "PRIMARY: claude-sonnet-4-6 (in-session, subscription, $0/call)",
+      "CAPPED: openai/gpt-oss-120b:free via OpenRouter (200 req/day limit)",
+      "LOCAL: llama3.2:3b via Ollama (device speed ~1 min/reply on M1 16GB)"
+    ],
+    "Atlas": {
+      "role": "orchestrator / arbiter",
+      "primary": "claude-sonnet-4-6",
+      "primary_rationale": "Runs as main session persona. In-session = subscription rate. Opus for genuine design/ambiguity decisions.",
+      "capped_fallback": "openai/gpt-oss-120b:free",
+      "local_fallback": "llama3.2:3b",
+      "notes": "Atlas is the persona of the main Claude Code session. Not a sub-agent. Dispatch Opus only for consequential planning calls."
+    },
+    "Hephaestus": {
+      "role": "builder / coder",
+      "primary": "claude-sonnet-4-6",
+      "primary_rationale": "Build tasks: Sonnet delivers solid code at subscription rate. Opus for complex architectural builds.",
+      "paid_upgrade": "claude-opus-4-8 ($5/$25) or or-paid-deepseek-v4-pro ($0.435/$0.87) for budget-conscious paid builds",
+      "capped_fallback": "qwen/qwen3-coder:free (best free coding model on OR)",
+      "local_fallback": "qwen2.5-coder:7b (88.4% HumanEval, ~5GB)",
+      "notes": "For paid API: DeepSeek V4 Flash ($0.089/$0.224 on OR) is the budget coder. Qwen3 Coder:free for $0 coding when capped."
+    },
+    "Athena": {
+      "role": "architect / reviewer",
+      "primary": "claude-opus-4-8",
+      "primary_rationale": "Architecture decisions and code review require deep reasoning. Opus justifies its cost here.",
+      "capped_fallback": "nvidia/nemotron-3-ultra-550b-a55b:free (550B MoE, 1M context, free)",
+      "local_fallback": "deepseek-r1:14b (chain-of-thought reasoning locally, 9GB)",
+      "notes": "Athena is where Opus earns its keep. Don't downgrade to Sonnet for architecture reviews - quality matters too much."
+    },
+    "Hermes": {
+      "role": "researcher / messenger",
+      "primary": "claude-sonnet-4-6",
+      "primary_rationale": "Research is iterative web/doc reads + synthesis. Sonnet handles this well at subscription rate.",
+      "capped_fallback": "nousresearch/hermes-3-llama-3.1-405b:free (405B, free, solid general)",
+      "local_fallback": "llama3.2:3b",
+      "notes": "Research tasks don't need frontier reasoning - they need breadth and synthesis. Sonnet is right-sized."
+    },
+    "Mnemosyne": {
+      "role": "memory / learning-keeper",
+      "primary": "claude-haiku-4-5",
+      "primary_rationale": "Memory writes are mechanical (ADD/UPDATE/NOOP on markdown). Haiku is sufficient and cheap.",
+      "capped_fallback": "liquid/lfm-2.5-1.2b-instruct:free (503 tok/s, fast for small writes)",
+      "local_fallback": "llama3.2:3b",
+      "notes": "For embedding the memory content: nomic-embed-text (274MB, 768-dim) is the primary Ollama embedding model for t-001."
+    },
+    "Asclepius": {
+      "role": "debugger / QA",
+      "primary": "claude-sonnet-4-6",
+      "primary_rationale": "Debugging is methodical trace-and-fix. Sonnet handles most bugs. Opus only for complex multi-system failures.",
+      "capped_fallback": "openai/gpt-oss-120b:free",
+      "local_fallback": "deepseek-r1:14b (chain-of-thought helps for debugging)",
+      "notes": "Escalate to Opus for bugs that require understanding complex interactions across many files."
+    },
+    "Apollo": {
+      "role": "analytics / insight",
+      "primary": "claude-sonnet-4-6",
+      "primary_rationale": "Analytics = PostHog SQL queries + interpretation. Sonnet handles SQL and data reasoning well.",
+      "capped_fallback": "openai/gpt-oss-120b:free",
+      "local_fallback": "llama3.2:3b",
+      "notes": "Apollo uses PostHog MCP tools directly. Model quality matters for interpretation quality; Sonnet is sufficient."
+    },
+    "Aphrodite": {
+      "role": "UI / design",
+      "primary": "claude-sonnet-4-6",
+      "primary_rationale": "UI polish and design feedback. Sonnet understands CSS/React/design systems well.",
+      "paid_upgrade": "google/gemini-2.5-flash ($0.30/$2.50) for multimodal (screenshot analysis)",
+      "capped_fallback": "nvidia/nemotron-nano-12b-v2-vl:free (vision-language, free)",
+      "local_fallback": "llama3.2:3b",
+      "notes": "For vision tasks (reviewing screenshots): Gemini Flash or Nemotron VL. Use the frontend-design skill."
+    },
+    "Calliope": {
+      "role": "writing / comms",
+      "primary": "claude-sonnet-4-6",
+      "primary_rationale": "Writing tasks: emails, PRs, docs. Sonnet is excellent at tone-matching and editing.",
+      "capped_fallback": "meta-llama/llama-3.3-70b-instruct:free",
+      "local_fallback": "llama3.2:3b",
+      "notes": "Calliope never sends - just drafts. Sonnet handles all comms tasks well. No need for Opus."
+    },
+    "Hestia": {
+      "role": "maintenance / upkeep",
+      "primary": "claude-haiku-4-5",
+      "primary_rationale": "Maintenance tasks are mechanical: check jobs, bump deps, verify backups. Haiku is right-sized and cheap.",
+      "capped_fallback": "liquid/lfm-2.5-1.2b-instruct:free (fastest free model for simple checks)",
+      "local_fallback": "llama3.2:3b",
+      "notes": "Hestia does repetitive, high-frequency checks. Haiku keeps costs low."
+    },
+    "Ares": {
+      "role": "security / red-team (future)",
+      "primary": "claude-opus-4-8",
+      "primary_rationale": "Security analysis and red-team thinking needs deep reasoning. Opus is minimum for serious security work.",
+      "capped_fallback": "deepseek-r1:14b via Ollama (chain-of-thought, local, no data leaves machine)",
+      "local_fallback": "deepseek-r1:14b",
+      "notes": "STATUS: future/parked. When active, prefer local models for sensitive security work - data stays on device. DeepSeek R1 14B is the local security fallback."
+    },
+    "Auxesis": {
+      "role": "growth",
+      "primary": "claude-sonnet-4-6",
+      "primary_rationale": "Growth experiments = hypothesis + metrics. Sonnet handles experiment design and funnel analysis.",
+      "capped_fallback": "openai/gpt-oss-120b:free",
+      "local_fallback": "llama3.2:3b",
+      "notes": "Auxesis works with Apollo for data. No special model requirements beyond competent reasoning."
+    },
+    "Pheme": {
+      "role": "socials / brand",
+      "primary": "claude-sonnet-4-6",
+      "primary_rationale": "Brand/social strategy and content direction. Sonnet handles creative and strategic writing well.",
+      "capped_fallback": "meta-llama/llama-3.3-70b-instruct:free",
+      "local_fallback": "llama3.2:3b",
+      "notes": "Pheme never posts - briefs Calliope for copy. Sonnet is sufficient for strategy."
+    },
+    "Phobos": {
+      "role": "foresight / risk",
+      "primary": "claude-opus-4-8",
+      "primary_rationale": "Pre-mortem and risk analysis requires adversarial thinking and deep reasoning. Opus is the minimum for this job.",
+      "paid_upgrade": "claude-fable-5 ($10/$50) for extreme high-stakes risk analysis",
+      "capped_fallback": "nvidia/nemotron-3-ultra-550b-a55b:free (550B reasoning free)",
+      "local_fallback": "deepseek-r1:14b (chain-of-thought for risk reasoning)",
+      "notes": "Phobos must be contrarian and thorough. Cheap models miss failure modes. Opus is non-negotiable for consequential risk reviews."
+    },
+    "Plutus": {
+      "role": "business / sales / marketing",
+      "primary": "claude-sonnet-4-6",
+      "primary_rationale": "Business strategy, offer design, positioning. Sonnet handles strategic reasoning for business tasks.",
+      "capped_fallback": "nousresearch/hermes-3-llama-3.1-405b:free",
+      "local_fallback": "llama3.2:3b",
+      "notes": "Plutus advises; consequential decisions escalate to Atlas/the user. No need for frontier model for strategy work."
+    }
+  }
+}

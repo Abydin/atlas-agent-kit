@@ -1,0 +1,164 @@
+{
+  "_doc": "Machine-readable model registry (the router reads THIS). models.yaml is the human/LiteLLM view. Keys not set; only local is callable now.",
+  "agent_routing": {
+    "_doc": "Per-agent intent for the $0 router (cockpit Round Table / /api/ask when capped). route() resolves intent->model. SAFETY (t-133): mnemosyne/hestia are 'reasoning' here, NOT 'routine' - 'routine' returns the local ollama model, which _available() reports up unconditionally (no live ping), so a headless cockpit would break that agent when ollama is down. The round table is conversational, not mechanical, so free-web is the right model there; the haiku/mechanical default is captured by the PRIMARY lever (agent frontmatter) where these agents actually dispatch. Flip those two to 'routine' only if ollama is guaranteed up under the cockpit. With current values every agent resolves to the verified free-web model on the capped path = identical to pre-t133 behaviour; this map is forward-plumbing for when api/spend_ok unlocks per-agent differentiation.",
+    "athena": "reasoning",
+    "phobos": "reasoning",
+    "ares": "reasoning",
+    "hephaestus": "coding",
+    "asclepius": "coding",
+    "mnemosyne": "reasoning",
+    "hestia": "reasoning",
+    "hermes": "reasoning",
+    "apollo": "reasoning",
+    "aphrodite": "reasoning",
+    "calliope": "reasoning",
+    "pheme": "reasoning",
+    "plutus": "reasoning",
+    "auxesis": "reasoning",
+    "atlas": "reasoning"
+  },
+  "models": [
+    {
+      "id": "qwen3-local",
+      "mode": "local",
+      "model": "qwen3:8b",
+      "endpoint": "http://localhost:11434",
+      "cost": "free",
+      "tags": [
+        "private",
+        "routine",
+        "offline",
+        "worker"
+      ]
+    },
+    {
+      "id": "deepseek-r1-local",
+      "mode": "local",
+      "model": "deepseek-r1:latest",
+      "endpoint": "http://localhost:11434",
+      "cost": "free",
+      "tags": [
+        "private",
+        "reasoning",
+        "offline"
+      ]
+    },
+    {
+      "id": "claude-sub",
+      "mode": "online",
+      "model": "claude",
+      "auth": "subscription",
+      "cost": "flat-capped",
+      "tags": [
+        "primary",
+        "reasoning",
+        "quality",
+        "atlas"
+      ]
+    },
+    {
+      "id": "deepseek-v4",
+      "mode": "api",
+      "model": "deepseek-v4",
+      "endpoint": "https://api.deepseek.com/v1",
+      "auth_env": "DEEPSEEK_API_KEY",
+      "cost": "cheap",
+      "tags": [
+        "coding",
+        "cheap",
+        "reasoning"
+      ]
+    },
+    {
+      "id": "kimi-k2.6",
+      "mode": "api",
+      "model": "kimi-k2.6",
+      "endpoint": "https://api.moonshot.ai/v1",
+      "auth_env": "MOONSHOT_API_KEY",
+      "cost": "cheap",
+      "tags": [
+        "vision",
+        "long-context",
+        "agent"
+      ]
+    },
+    {
+      "id": "minimax-m3",
+      "mode": "api",
+      "model": "minimax-m3",
+      "endpoint": "https://api.minimax.io/v1",
+      "auth_env": "MINIMAX_API_KEY",
+      "cost": "cheap",
+      "tags": [
+        "coding",
+        "vision",
+        "long-context"
+      ]
+    },
+    {
+      "id": "openrouter-free",
+      "mode": "free-web",
+      "model": "openai/gpt-oss-20b:free",
+      "endpoint": "https://openrouter.ai/api/v1",
+      "auth_env": "OPENROUTER_API_KEY",
+      "cost": "free (rate-limited)",
+      "tags": [
+        "free",
+        "cloud",
+        "reasoning",
+        "fallback"
+      ],
+      "_note": "active model is runtime.json openrouter_model (legacy default); intent_models provides per-intent chains (t-137, 2026-06-27). alt_free is the pre-t137 fallback chain used when intent_models is not active. Rotate key: openrouter.ai -> Keys. 2026-07-29: repointed off dead free slugs, see intent_models._freefix.",
+      "alt_free": [
+        "google/gemma-4-26b-a4b-it:free",
+        "google/gemma-4-31b-it:free"
+      ],
+      "intent_models": {
+        "_doc": "Per-intent free model chains. All slugs verified in OpenRouter /api/v1/models live 2026-06-27 by Hermes (t-137). Poolside and Cohere/north-mini excluded: confirmed null-content in non-streaming mode.",
+        "_freefix": "2026-07-29: OpenRouter gated the nemotron :free models behind the Free-model-training data policy (we decline it) and moved qwen3-coder / gpt-oss-120b / hermes-3 / llama-3.3 / qwen3-next off the free tier. Only openai/gpt-oss-20b:free and google/gemma-4-*:free respond now (live-tested). Primaries repointed accordingly. Re-verify with a live /chat/completions call before trusting any slug.",
+        "coding": {
+          "primary": "openai/gpt-oss-20b:free",
+          "alt_free": [
+            "google/gemma-4-26b-a4b-it:free",
+            "google/gemma-4-31b-it:free"
+          ]
+        },
+        "reasoning": {
+          "primary": "openai/gpt-oss-20b:free",
+          "alt_free": [
+            "google/gemma-4-26b-a4b-it:free",
+            "google/gemma-4-31b-it:free"
+          ]
+        },
+        "vision": {
+          "primary": "google/gemma-4-31b-it:free",
+          "alt_free": [
+            "google/gemma-4-26b-a4b-it:free"
+          ]
+        },
+        "long-context": {
+          "primary": "openai/gpt-oss-20b:free",
+          "alt_free": [
+            "google/gemma-4-26b-a4b-it:free",
+            "google/gemma-4-31b-it:free"
+          ]
+        }
+      }
+    },
+    {
+      "id": "gemini-free",
+      "mode": "free-web",
+      "model": "gemini-2.5-flash",
+      "endpoint": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "auth_env": "GEMINI_API_KEY",
+      "cost": "free-tier (rate-limited)",
+      "tags": [
+        "free",
+        "cloud",
+        "multimodal",
+        "fallback"
+      ]
+    }
+  ]
+}

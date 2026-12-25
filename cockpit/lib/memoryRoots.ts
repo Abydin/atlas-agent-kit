@@ -1,0 +1,107 @@
+import fs from "node:fs";
+import path from "node:path";
+
+/**
+ * TS mirror of scripts/apply_distill.py's memory folders +
+ * _assert_under_known_root. Both sides read the same config file
+ * (ATLAS_MEMORY_CONFIG), so there is one source of truth for the folder set.
+ *
+ * Used by app/api/memory/body/route.ts (t-341 item 6) to confine a
+ * read-only "show me the current body" lookup to a real memory root, the
+ * same confinement apply_distill.py's apply_update enforces before a write.
+ */
+const ATLAS_HOME_DIR =
+  process.env.ATLAS_HOME || path.resolve(process.cwd(), "..");
+
+/**
+ * Folder key -> directory. Defaults to two folders under ATLAS_HOME/memory.
+ * Override by pointing ATLAS_MEMORY_CONFIG at a JSON file shaped like
+ * config/memory-roots.example.json ({"folders": {"key": "/path"}}). The Python
+ * side (scripts/memory_config.py) reads the same file, so the two stay in sync.
+ */
+function loadFolders(): Record<string, string> {
+  const fallback: Record<string, string> = {
+    home: path.join(ATLAS_HOME_DIR, "memory", "home"),
+    kit: path.join(ATLAS_HOME_DIR, "memory", "kit"),
+  };
+  const cfg = process.env.ATLAS_MEMORY_CONFIG;
+  if (!cfg) return fallback;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(expandHome(cfg), "utf-8"));
+    if (parsed && typeof parsed.folders === "object" && Object.keys(parsed.folders).length) {
+      return parsed.folders as Record<string, string>;
+    }
+  } catch {
+    // unreadable config: fall back to the defaults rather than widening access
+  }
+  return fallback;
+}
+
+export const DEFAULT_MEMORY_FOLDERS: Record<string, string> = loadFolders();
+
+function expandHome(p: string): string {
+  if (p === "~") return process.env.HOME || "";
+  if (p.startsWith("~/")) return path.join(process.env.HOME || "", p.slice(2));
+  return p;
+}
+
+/** Realpaths of every folder a read/write is ever allowed to touch: each
+ * DEFAULT_MEMORY_FOLDERS entry, plus DISTILL_MEMORY_ROOT (the test seam)
+ * when set, mirrors apply_distill.py's _known_roots(). */
+function knownRoots(): string[] {
+  const roots = Object.values(DEFAULT_MEMORY_FOLDERS).map((p) => {
+    try {
+      return fs.realpathSync(expandHome(p));
+    } catch {
+      // folder doesn't exist yet on this machine, fall back to the
+      // expanded (unresolved) path so confinement checks still work.
+      return path.resolve(expandHome(p));
+    }
+  });
+  const override = process.env.DISTILL_MEMORY_ROOT;
+  if (override) {
+    try {
+      roots.push(fs.realpathSync(expandHome(override)));
+    } catch {
+      roots.push(path.resolve(expandHome(override)));
+    }
+  }
+  return roots;
+}
+
+/** True iff `targetPath`'s realpath lives under one of the known memory
+ * roots. Mirrors apply_distill.py's _assert_under_known_root, a poisoned
+ * path outside every known root (e.g. ~/.claude/CLAUDE.md) must never be
+ * readable through this endpoint either, not just unwritable.
+ *
+ * Confinement is checked against the PARENT directory's realpath, not the
+ * file itself, apply_distill.py only ever calls its equivalent after an
+ * os.path.isfile() check, but this is a read-only lookup that must also be
+ * able to tell "confined but missing" (404) apart from "outside every root"
+ * (403) for a caller like app/api/memory/body/route.ts. Resolving the
+ * directory still catches a symlinked FILE that itself points outside a
+ * root (the file's own realpath would differ from directory-join, and gets
+ * compared below), since the directory check alone wouldn't catch that. */
+export function isUnderKnownMemoryRoot(targetPath: string): boolean {
+  const expanded = expandHome(targetPath);
+  const dir = path.dirname(expanded);
+  let realDir: string;
+  try {
+    realDir = fs.realpathSync(dir);
+  } catch {
+    return false; // parent directory doesn't even exist -- nothing to confine against
+  }
+  const roots = knownRoots();
+  const dirConfined = roots.some((root) => realDir === root || realDir.startsWith(root + path.sep));
+  if (!dirConfined) return false;
+
+  // If the file itself exists (possibly as a symlink), also confine its
+  // OWN realpath, a symlink inside a known root pointing outside one must
+  // still be refused.
+  try {
+    const realFile = fs.realpathSync(expanded);
+    return roots.some((root) => realFile === root || realFile.startsWith(root + path.sep));
+  } catch {
+    return true; // directory confined, file just doesn't exist yet -- caller 404s
+  }
+}

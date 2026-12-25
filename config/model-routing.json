@@ -1,0 +1,167 @@
+{
+  "_readme": "Single source of truth for provider+model per agent (normal/capped), consumed at spawn (cockpit/lib/modelRouting.ts -> bridge.ts). providers: claude|local|openrouter|defer. | 2026-07-03 FINAL (category-leader routing, the user's open-frontier steer + paid OpenRouter credits): capped uses cost-efficient category leaders, 'good enough for the job' over expensive. General workhorse = minimax/minimax-m3 ($0.30/M, 1M ctx, beats Fable on GPQA). Un-defer TARGETS (build agents, apply only after action-gating built): hephaestus/asclepius -> moonshotai/kimi-k2.6 (agentic tool-use, sustains many sequential calls); aphrodite -> z-ai/glm-5.2 (#1 Design Arena); athena advisory -> qwen/qwen3.7-max (all-rounder). deepseek/deepseek-v4-pro ($0.43) = cheap pure-coding alt. OPENROUTER_API_KEY present + verified (paid, $10 credits) 2026-07-03; capped path live. Details docs/routing-2026-07-03.md.",
+  "default": {
+    "provider": "local",
+    "model": "qwen3:8b"
+  },
+  "agents": {
+    "atlas": {
+      "normal": {
+        "provider": "claude",
+        "model": "opus"
+      },
+      "capped": {
+        "provider": "openrouter",
+        "model": "minimax/minimax-m3"
+      }
+    },
+    "athena": {
+      "normal": {
+        "provider": "claude",
+        "model": "opus"
+      },
+      "capped": {
+        "provider": "openrouter",
+        "model": "qwen/qwen3.7-max"
+      }
+    },
+    "phobos": {
+      "normal": {
+        "provider": "claude",
+        "model": "opus"
+      },
+      "capped": {
+        "provider": "openrouter",
+        "model": "minimax/minimax-m3"
+      }
+    },
+    "ares": {
+      "normal": {
+        "provider": "claude",
+        "model": "opus"
+      },
+      "capped": {
+        "provider": "defer"
+      }
+    },
+    "hephaestus": {
+      "normal": {
+        "provider": "claude",
+        "model": "sonnet"
+      },
+      "capped": {
+        "provider": "openrouter",
+        "model": "moonshotai/kimi-k2.6"
+      }
+    },
+    "asclepius": {
+      "normal": {
+        "provider": "claude",
+        "model": "sonnet"
+      },
+      "capped": {
+        "provider": "openrouter",
+        "model": "moonshotai/kimi-k2.6"
+      }
+    },
+    "aphrodite": {
+      "normal": {
+        "provider": "claude",
+        "model": "sonnet"
+      },
+      "capped": {
+        "provider": "openrouter",
+        "model": "z-ai/glm-5.2"
+      }
+    },
+    "mnemosyne": {
+      "normal": {
+        "provider": "claude",
+        "model": "haiku"
+      },
+      "capped": {
+        "provider": "openrouter",
+        "model": "minimax/minimax-m3"
+      }
+    },
+    "hestia": {
+      "normal": {
+        "provider": "claude",
+        "model": "haiku"
+      },
+      "capped": {
+        "provider": "openrouter",
+        "model": "meta-llama/llama-3.3-70b-instruct:free"
+      }
+    },
+    "hermes": {
+      "normal": {
+        "provider": "claude",
+        "model": "sonnet"
+      },
+      "capped": {
+        "provider": "openrouter",
+        "model": "minimax/minimax-m3"
+      }
+    },
+    "apollo": {
+      "normal": {
+        "provider": "claude",
+        "model": "sonnet"
+      },
+      "capped": {
+        "provider": "openrouter",
+        "model": "minimax/minimax-m3"
+      }
+    },
+    "calliope": {
+      "normal": {
+        "provider": "claude",
+        "model": "sonnet"
+      },
+      "capped": {
+        "provider": "openrouter",
+        "model": "minimax/minimax-m3"
+      }
+    },
+    "pheme": {
+      "normal": {
+        "provider": "claude",
+        "model": "sonnet"
+      },
+      "capped": {
+        "provider": "openrouter",
+        "model": "minimax/minimax-m3"
+      }
+    },
+    "plutus": {
+      "normal": {
+        "provider": "claude",
+        "model": "sonnet"
+      },
+      "capped": {
+        "provider": "openrouter",
+        "model": "minimax/minimax-m3"
+      }
+    },
+    "auxesis": {
+      "normal": {
+        "provider": "claude",
+        "model": "sonnet"
+      },
+      "capped": {
+        "provider": "openrouter",
+        "model": "minimax/minimax-m3"
+      }
+    },
+    "prometheus": {
+      "normal": {
+        "provider": "claude",
+        "model": "opus"
+      },
+      "capped": {
+        "provider": "defer"
+      }
+    }
+  }
+}

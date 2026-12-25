@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+sheets_mcp.egg-info/
+uv.lock
+
+# Never commit real credentials or tokens, even if TOKEN_PATH/
+# GOOGLE_CREDENTIALS_PATH are accidentally pointed inside this repo.
+credentials.json
+token.json

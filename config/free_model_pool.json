@@ -1,0 +1,13 @@
+{
+  "_doc": "Ordered free-tier OpenRouter model pool for facade/free_model.py (t-309, Hephaestus, 2026-07-22). Steals the FatihMakes/Mark-XXXIX-OR pattern (ordered free-model pool + per-model cooldown, linear fallback) but re-vetted against LIVE OpenRouter data, not that repo's stale 2026-05 list. Edit THIS list (not code) to add/remove/reorder free models -- no code change needed. Distinct from config/models.json's intent_models (router.py's richer per-intent chains for the main router path); this is the flat pool for free_model.py's simpler $0 distillation/summarization/learn/retro path.",
+  "_source": "Verified live via OpenRouter's own /api/v1/models endpoint by Hermes, 2026-07-22. Of the prior 2026-06-27 list only nvidia/nemotron-3-ultra-550b-a55b:free and openai/gpt-oss-20b:free are still free; qwen3-coder, gpt-oss-120b, hermes-3-405b, qwen3-next-80b, llama-3.3-70b are no longer on the free tier. poolside/laguna-m.1:free excluded -- OpenRouter itself flags it 'going away 2026-07-28'. Poolside Laguna agentic-coding models excluded as too narrow-purpose for general chat/summarization.",
+  "free_pool": [
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "nvidia/nemotron-3-super-120b-a12b:free",
+    "google/gemma-4-31b-it:free",
+    "google/gemma-4-26b-a4b-it:free",
+    "openai/gpt-oss-20b:free",
+    "nvidia/nemotron-3-nano-30b-a3b:free",
+    "nvidia/nemotron-nano-9b-v2:free"
+  ]
+}

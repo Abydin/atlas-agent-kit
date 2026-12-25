@@ -1,0 +1,22 @@
+{
+  "_comment": "Sample MCP wiring in the shape Claude Code's mcpServers config expects. Copy the entries you want into your own MCP config. Per-agent MCP exposure is controlled by the 'mcp' block in cockpit/config/agent-permissions.json, which is deny-by-default: an agent only sees servers listed for it.",
+  "mcpServers": {
+    "sheets": {
+      "command": "uv",
+      "args": ["--directory", "/path/to/atlas-agent-kit/mcp/sheets", "run", "sheets-mcp"],
+      "env": {
+        "SHEETS_ALLOWLIST": "spreadsheet-id-1,spreadsheet-id-2",
+        "GOOGLE_CREDENTIALS_PATH": "/absolute/path/to/credentials.json",
+        "TOKEN_PATH": "/absolute/path/to/token.json"
+      }
+    },
+    "context7": {
+      "command": "npx",
+      "args": ["-y", "@upstash/context7-mcp"]
+    },
+    "codegraph": {
+      "command": "codegraph",
+      "args": ["serve", "--mcp"]
+    }
+  }
+}

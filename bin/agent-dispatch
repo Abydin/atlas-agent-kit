@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""agent-dispatch - the fenced fallback-Atlas cycle's ONLY delegation affordance
+(t-254 / t-245 S3, design docs/design-orchestrator-failover-t245.md §4.3 fence (a)).
+
+    agent-dispatch <agent> <taskId> <question...>
+
+POSTs {message, agent, taskId, origin:"fallback"} to the fenced cockpit surface
+(/api/chat/send). Because Claude is capped, resolveAgentRoute resolves the target
+agent to its CAPPED route and runHeadlessDispatch applies THAT agent's own fenced
+settings (cappedReadOnly) - this shim carries no permissions and can grant none.
+
+SECURITY CONTRACT - every argument is attacker-controlled (the fenced model
+owns them). Hard rules:
+  * NO shell, ever: no child processes, no interpolation into any
+    command string. The only side effect is one HTTP POST built with urllib
+    from an argv-derived JSON body.
+  * Closed target set: agent must be in fallbackAtlas.dispatchAllowlist
+    (cockpit/config/agent-permissions.json) AND outside the hardcoded
+    NEVER_DISPATCH net (self, build-role agents, offensive agent) - the net holds
+    even if the config file is edited. Missing/corrupt config => refuse.
+  * Strict shapes: agent ^[a-z]{2,24}$; taskId ^t-[A-Za-z0-9][A-Za-z0-9._-]{0,63}$
+    (the t- prefix also forces the route's HEADLESS task-dispatch path - the
+    tmux path is for humans). The free-text question is length-capped and
+    control-char-rejected; shell metacharacters in it are inert because no
+    shell ever sees it.
+  * Capped-only: refuses to POST unless config/runtime.json says claude_capped
+    (belt: outside a cap the route would resolve provider "claude" and the
+    dispatch would land on a full-trust tmux agent - this shim must never be the
+    thing that feeds one). The response must confirm the headless ("agent") or
+    "parked" path; anything else is a failure.
+
+Env: ATLAS_HOME (default $ATLAS_HOME), COCKPIT_URL (default http://127.0.0.1:8444),
+AGENT_DISPATCH_TIMEOUT_S (default 30).
+
+Exit codes: 0 ok · 2 usage/validation · 3 fail-closed (not capped / config) ·
+4 server/network error · 5 dispatch escaped the headless path.
+"""
+import datetime
+import json
+import os
+_ATLAS_HOME = os.environ.get("ATLAS_HOME") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+import re
+import sys
+import urllib.error
+import urllib.request
+
+MAX_QUESTION_LEN = 8000
+AGENT_RE = re.compile(r"^[a-z]{2,24}$")
+TASK_RE = re.compile(r"^t-[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+
+# Hardcoded belt UNDER the config allowlist: never the fallback itself (no
+# self-recursion), never a cappedBuild-role agent (v1 failover is read-only
+# END-TO-END, design §4.3 guardrail E), never the offensive agent.
+NEVER_DISPATCH = frozenset({"atlas", "hephaestus", "asclepius", "aphrodite", "ares"})
+
+
+def _die(code, msg):
+    print(f"agent-dispatch: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def _atlas_home():
+    return os.environ.get("ATLAS_HOME", _ATLAS_HOME)
+
+
+def _read_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _is_claude_capped(rt):
+    """Mirror cockpit/lib/model.ts isClaudeCapped EXACTLY (Athena S3 must-fix
+    #2 - the two cap reads must share one predicate, or a stale/incomplete
+    client-side check can diverge from the server's routing decision, the
+    TOCTOU that let a capped=true+expired-until dispatch fall through to the
+    full-trust tmux path).
+
+        if (!rt.claude_capped) return false;
+        const until = rt.claude_capped_until;
+        if (!until) return true;
+        try { return new Date() < new Date(until); } catch { return true; }
+
+    Empirically verified in node: `new Date("garbage")` never throws (Invalid
+    Date), so `new Date() < new Date(garbage)` is a NaN comparison - always
+    false. The try/catch is dead code for a string arg; an unparseable
+    `until` therefore resolves to NOT capped, not capped-forever. Mirrored
+    here with the same outcome (unparseable => not capped)."""
+    if rt.get("claude_capped") is not True:
+        return False
+    until = rt.get("claude_capped_until")
+    if not until:
+        return True
+    try:
+        dt = datetime.datetime.fromisoformat(str(until).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.timezone.utc)
+    except ValueError:
+        return False
+    return datetime.datetime.now(datetime.timezone.utc) < dt
+
+
+def _require_capped():
+    """Fail-closed: any unreadable/absent/false/expired state => refuse."""
+    path = os.path.join(_atlas_home(), "config", "runtime.json")
+    try:
+        rt = _read_json(path)
+    except (OSError, ValueError) as e:
+        _die(3, f"runtime.json unreadable ({e}) - refusing to dispatch (fail-closed)")
+    if not _is_claude_capped(rt):
+        _die(3, "claude is not capped (per isClaudeCapped semantics - flag false, "
+                "or claude_capped_until has passed/is unparseable) - the fallback "
+                "shim refuses to dispatch (a non-capped route would land on a "
+                "full-trust tmux agent)")
+
+
+def _allowlist():
+    path = os.path.join(_atlas_home(), "cockpit", "config", "agent-permissions.json")
+    try:
+        doc = _read_json(path)
+    except (OSError, ValueError) as e:
+        _die(3, f"agent-permissions.json unreadable ({e}) - refusing (fail-closed)")
+    allow = (doc.get("fallbackAtlas") or {}).get("dispatchAllowlist")
+    if not isinstance(allow, list) or not allow:
+        _die(3, "fallbackAtlas.dispatchAllowlist missing/empty - refusing (fail-closed)")
+    return frozenset(g for g in allow if isinstance(g, str))
+
+
+def _validate_question(parts):
+    q = " ".join(parts)
+    if not q.strip():
+        _die(2, "empty question")
+    if len(q) > MAX_QUESTION_LEN:
+        _die(2, f"question too long ({len(q)} > {MAX_QUESTION_LEN})")
+    for ch in q:
+        # \n and \t are legitimate prose; every other control char (incl. NUL,
+        # ESC/ANSI, DEL) is rejected outright
+        if (ord(ch) < 0x20 and ch not in "\n\t") or ord(ch) == 0x7F:
+            _die(2, f"control character {ord(ch):#04x} in question - rejected")
+    return q
+
+
+def main(argv):
+    if len(argv) < 3:
+        _die(2, "usage: agent-dispatch <agent> <taskId> <question...>")
+    agent, task_id, question = argv[0], argv[1], _validate_question(argv[2:])
+
+    if not AGENT_RE.match(agent):
+        _die(2, f"invalid agent name {agent!r}")
+    if agent in NEVER_DISPATCH:
+        _die(2, f"{agent!r} is never dispatchable from the fallback (hardcoded)")
+    if not TASK_RE.match(task_id):
+        _die(2, f"invalid taskId {task_id!r} (expected t-…)")
+
+    _require_capped()
+    if agent not in _allowlist():
+        _die(2, f"{agent!r} is not in fallbackAtlas.dispatchAllowlist")
+
+    url = os.environ.get("COCKPIT_URL", "http://127.0.0.1:8444").rstrip("/")
+    timeout = float(os.environ.get("AGENT_DISPATCH_TIMEOUT_S", "30"))
+    body = json.dumps({
+        "message": question,
+        "agent": agent,
+        "taskId": task_id,
+        "origin": "fallback",  # provenance marker; grants nothing (route ignores
+                               # it for routing - the agent resolves its OWN fence)
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        f"{url}/api/chat/send", data=body,
+        headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", "replace")[:500]
+        _die(4, f"cockpit rejected the dispatch (HTTP {e.code}): {detail}")
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        _die(4, f"cockpit unreachable/invalid response: {e}")
+
+    if payload.get("ok") is not True:
+        _die(4, f"dispatch failed: {payload}")
+    path = payload.get("path")
+    if path not in ("agent", "parked"):
+        # tmux responses carry no "path" - that means the dispatch escaped the
+        # headless fenced route. Surface it loudly; never report success.
+        _die(5, f"dispatch took unexpected path {path!r} (expected headless "
+                f"'agent' or 'parked') - response: {payload}")
+    print(json.dumps({"ok": True, "agent": agent, "taskId": task_id, "path": path,
+                      "dispatchId": payload.get("dispatchId"),
+                      "until": payload.get("until")}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

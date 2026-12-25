@@ -1,0 +1,250 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+/* ---- design tokens ------------------------------------------------------ */
+:root {
+  --bg: #070b11;
+  --bg-2: #0a1018;
+  --panel: rgba(17, 24, 33, 0.62);
+  --panel-solid: #0e141c;
+  --line: rgba(120, 150, 180, 0.14);
+  --line-strong: rgba(120, 160, 190, 0.28);
+  --muted: #7b8a9c;
+  --text: #dfe7ef;
+  --accent: #2dd4e8; /* the Atlas "hum" - system cyan */
+  --accent-dim: rgba(45, 212, 232, 0.16);
+  --agent: var(--accent); /* swapped per active agent at runtime */
+
+  /* ---- type ramp (matches the reference mockup) ---------------------- */
+  --t-page: 1.375rem;   /* 22px - page title */
+  --t-card: 1.125rem;   /* 18px - project / card name */
+  --t-stat: 1.875rem;   /* 30px - stat value */
+  --t-section: 0.8125rem; /* 13px - section header */
+  --t-body: 0.8125rem;  /* 13px - body copy */
+  --t-body-sm: 0.75rem; /* 12px - secondary copy */
+  --t-readout: 0.625rem; /* 10px - uppercase mono labels */
+
+  /* ---- spacing rhythm ----------------------------------------------- */
+  --pad-page: 1.375rem;  /* 22px */
+  --pad-card: 1.25rem;   /* 20px */
+  --gap-grid: 1rem;      /* 16px */
+  --radius-card: 16px;
+}
+
+@theme inline {
+  --font-display: var(--font-display);
+  --font-mono: var(--font-mono);
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+}
+
+/* ---- base --------------------------------------------------------------- */
+html,
+body {
+  height: 100%;
+}
+body {
+  color: var(--text);
+  /* system-sans for copy - Chakra Petch stays on headings, mono on readouts */
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: var(--t-body);
+  line-height: 1.55;
+  letter-spacing: 0.005em;
+  background:
+    radial-gradient(900px 520px at 50% -8%, rgba(45, 212, 232, 0.10), transparent 60%),
+    radial-gradient(700px 700px at 100% 0%, rgba(66, 99, 235, 0.07), transparent 55%),
+    linear-gradient(180deg, var(--bg-2) 0%, var(--bg) 60%);
+  background-attachment: fixed;
+}
+/* faint technical grid over the whole field */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(120, 160, 190, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120, 160, 190, 0.045) 1px, transparent 1px);
+  background-size: 38px 38px;
+  mask-image: radial-gradient(120% 120% at 50% 0%, #000 35%, transparent 92%);
+}
+
+/* ---- frosted glass panel ------------------------------------------------ */
+.glass {
+  background: var(--panel);
+  backdrop-filter: blur(14px) saturate(120%);
+  border: 1px solid var(--line);
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.04) inset,
+    0 18px 48px -28px rgba(0, 0, 0, 0.9);
+}
+
+/* a hairline label, the "ops readout" look - mono, the reference's label voice */
+.readout {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: var(--t-readout);
+  color: var(--muted);
+}
+
+/* monospace numerals - stat values, percentages, token counts */
+.mono-num {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the big stat number, reference scale */
+.stat-value {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: var(--t-stat);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* section header - display sans 13px + a hairline rule to its right */
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-bottom: 0.875rem;
+}
+.section-title {
+  font-family: var(--font-display), sans-serif;
+  font-size: var(--t-section);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+.section-head > .rule {
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+/* a rounded status pill (e.g. "In flight") */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.59rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* 6px progress bar - track + fill */
+.progress-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  border-radius: 4px;
+}
+
+/* overlapping team avatars */
+.avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--panel-solid);
+  border: 1.5px solid currentColor;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display), sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  margin-left: -7px;
+}
+.avatar:first-child { margin-left: 0; }
+
+/* the premium card surface - 16px radius, on the glass base */
+.card {
+  border-radius: var(--radius-card);
+  padding: var(--pad-card);
+}
+
+/* live pulse - slow breathing glow keyed to --agent */
+@keyframes hum {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--agent) 38%, transparent); }
+  50% { box-shadow: 0 0 14px 1px color-mix(in srgb, var(--agent) 26%, transparent); }
+}
+.hum { animation: hum 3.2s ease-in-out infinite; }
+
+@keyframes blip {
+  0% { opacity: 0; transform: translateX(-6px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+.blip { animation: blip 0.35s ease-out both; }
+
+/* staggered card reveal on load */
+@keyframes rise {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.rise { animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* view/room transition - opacity-only fade so it composes with .rise cards inside */
+@keyframes viewfade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.view-enter {
+  animation: viewfade 160ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .view-enter { animation: none; }
+}
+
+/* a single live dot that pulses */
+@keyframes ping {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 6px transparent; }
+}
+.ping { animation: ping 2s ease-out infinite; }
+
+/* ---- scrollbars --------------------------------------------------------- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 160, 190, 0.25) transparent;
+}
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb {
+  background: rgba(120, 160, 190, 0.22);
+  border-radius: 99px;
+}
+*::-webkit-scrollbar-thumb:hover { background: rgba(120, 160, 190, 0.4); }
+
+/* ---- learning ledger: contained card, scrollable body, distinct entries -- */
+.ledger-card {
+  display: flex;
+  flex-direction: column;
+  max-height: 420px;
+}
+.ledger-body {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+.ledger-entry + .ledger-entry {
+  margin-top: 0.625rem;
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--line);
+}
+
+/* markdown prose lives on the deep panel - tune table/hr to the line color */
+.prose :where(hr) { border-color: var(--line-strong); }
+.prose :where(table) { font-size: 0.8em; }

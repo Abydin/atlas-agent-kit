@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=42", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sheets-mcp"
+version = "0.1.0"
+description = "Minimal Google Sheets MCP server, a fail-closed allowlist example."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "mcp[cli]==1.30.0",
+    "anyio==4.16.0",
+    "python-multipart==0.0.37",
+    "certifi==2026.11.20",
+    "google-auth==2.63.7",
+    "google-auth-oauthlib==1.6.0",
+    "google-api-python-client==2.204.1",
+]
+
+[project.scripts]
+sheets-mcp = "sheets_mcp.server:main"
+
+[tool.setuptools]
+packages = ["sheets_mcp"]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

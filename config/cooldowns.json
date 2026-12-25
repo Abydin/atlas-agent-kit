@@ -1,0 +1,26 @@
+{
+  "qwen/qwen3-coder:free": {
+    "until": "2026-07-15T10:12:23.136158Z",
+    "backoff_level": 12
+  },
+  "nousresearch/hermes-3-llama-3.1-405b:free": {
+    "until": "2026-07-14T17:45:45.814811Z",
+    "backoff_level": 3
+  },
+  "qwen/qwen3-next-80b-a3b-instruct:free": {
+    "until": "2026-07-14T17:45:46.770392Z",
+    "backoff_level": 3
+  },
+  "google/gemma-4-31b-it:free": {
+    "until": "2026-09-23T06:05:48.734136Z",
+    "backoff_level": 15
+  },
+  "openai/gpt-oss-20b:free": {
+    "until": "2026-09-23T06:05:46.651322Z",
+    "backoff_level": 15
+  },
+  "google/gemma-4-26b-a4b-it:free": {
+    "until": "2026-09-23T06:05:47.463442Z",
+    "backoff_level": 15
+  }
+}

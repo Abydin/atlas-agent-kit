@@ -1,0 +1,48 @@
+{
+  "name": "cockpit",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p ${COCKPIT_DEV_PORT:-8445} -H 127.0.0.1",
+    "build": "next build",
+    "start": "next start -p ${COCKPIT_PORT:-8444} -H 127.0.0.1",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tailwindcss/typography": "^0.5.20",
+    "next": "16.5.3",
+    "pdfjs-dist": "^4",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "react-force-graph-2d": "^1.29.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "shiki": "^1"
+  },
+  "browserslist": [
+    "Safari >= 9",
+    "iOS >= 9",
+    "last 2 Chrome versions",
+    "last 2 Firefox versions",
+    "last 2 Edge versions"
+  ],
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.5.3",
+    "jsdom": "^29.1.1",
+    "tailwindcss": "^4",
+    "typescript": "^5",
+    "vite": "^8.4.6",
+    "vitest": "^4.1.12"
+  },
+  "pnpm": {
+    "overrides": {
+      "postcss@<8.5.35": "^8.5.35"
+    }
+  }
+}

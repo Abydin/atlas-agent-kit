@@ -1,0 +1,37 @@
+# secrets
+keys.env
+*.env
+!.env.example
+credentials.json
+token.json
+
+# dependencies and build output
+node_modules/
+.next/
+*.tsbuildinfo
+next-env.d.ts
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.venv-memory/
+*.egg-info/
+
+# runtime state written by the cockpit and scripts
+logs/
+tmp/
+memory/chroma/
+data/reports.jsonl
+data/report_bodies/
+data/sessions.json
+data/.snapshots/
+data/openrouter-catalog-cache.json
+data/models-refresh-cache.json
+cockpit/config/.generated/*
+!cockpit/config/.generated/.gitignore
+voice/models/
+voice/*.log
+.claude/settings.local.json
+.DS_Store
+*.bak
+*.bak-*

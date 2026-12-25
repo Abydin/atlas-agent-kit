@@ -1,0 +1,9 @@
+{
+  "folders": {
+    "home": "~/atlas-memory/home",
+    "my-project": "~/atlas-memory/my-project"
+  },
+  "project_roots": {
+    "~/code/my-project": "my-project"
+  }
+}

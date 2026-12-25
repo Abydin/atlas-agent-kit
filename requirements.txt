@@ -1,0 +1,8 @@
+# OPTIONAL, UNAUDITED AND UNPINNED: these extras are version ranges, not locked or security-audited.
+# Pin and audit them yourself before relying on them; chromadb is for local embedded use only.
+# Optional Python dependencies. The core hooks, router and memory scripts use only the
+# standard library; install these only for the features that need them.
+# Python 3.11+ recommended.
+chromadb>=0.5        # vector store for semantic memory recall (scripts/index_memory.py)
+rank_bm25>=0.2       # keyword half of hybrid recall (scripts/hybrid_recall.py)
+# voice servers (voice/): fastapi, uvicorn, faster-whisper, kokoro-onnx, openwakeword, sounddevice

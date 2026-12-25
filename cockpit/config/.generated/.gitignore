@@ -1,0 +1,4 @@
+# Generated per-agent Claude settings files. Written by resolveAgentSettingsPath() in
+# bridge.ts at spawn time. Do not commit - they are derived from agent-permissions.json.
+*
+!.gitignore
