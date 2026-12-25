@@ -48,6 +48,8 @@ class WireTests(unittest.TestCase):
         cmds = [h["command"] for g in data["hooks"]["PreToolUse"] for h in g["hooks"]]
         self.assertTrue(all(w.PLACEHOLDER not in c for c in cmds))
         self.assertTrue(any(os.path.join(REPO, "scripts/hooks/git_push_gate.py") in c for c in cmds))
+        # every command is guarded so a moved or deleted repo allows instead of blocking
+        self.assertTrue(all(c.startswith("[ -f ") and c.endswith(" || exit 0") for c in cmds))
         self.assertEqual(stat.S_IMODE(os.stat(self.s).st_mode), 0o600)
 
     def test_merge_keeps_existing_and_backs_up_once(self):
@@ -115,16 +117,59 @@ class WireTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.wire()
 
-    def test_path_with_spaces_is_quoted(self):
-        spaced = os.path.join(self.td.name, "my repo")
-        os.makedirs(os.path.join(spaced, "config"))
+    def make_repo(self, name):
         import shutil
-        shutil.copy(os.path.join(REPO, "config", "claude-hooks.example.json"), os.path.join(spaced, "config"))
-        run("wire", "--settings", self.s, "--repo", spaced, "--apply")
-        cmds = [h["command"] for g in self.load()["hooks"]["PreToolUse"] for h in g["hooks"]]
-        import shlex
-        self.assertTrue(all(len(shlex.split(c)) == 2 for c in cmds))
+        repo = os.path.join(self.td.name, name)
+        os.makedirs(os.path.join(repo, "config"))
+        shutil.copy(os.path.join(REPO, "config", "claude-hooks.example.json"), os.path.join(repo, "config"))
+        return repo
 
+    def test_path_with_space_and_single_quote_round_trips(self):
+        import shlex
+        repo = self.make_repo("it's my repo")
+        run("wire", "--settings", self.s, "--repo", repo, "--apply")
+        cmds = [h["command"] for g in self.load()["hooks"]["PreToolUse"] for h in g["hooks"]]
+        script = os.path.join(repo, "scripts", "hooks", "git_push_gate.py")
+        self.assertTrue(any(shlex.quote(script) in c for c in cmds))
+        for c in cmds:
+            parts = shlex.split(c)  # must parse cleanly
+            self.assertEqual(parts[:2], ["[", "-f"])
+            self.assertEqual(parts[-3:], ["||", "exit", "0"])
+        # unwire removes exactly those entries, even though the path has a quote
+        data = self.load()
+        data["theme"] = "dark"
+        open(self.s, "w").write(json.dumps(data))
+        run("unwire", "--settings", self.s, "--apply")
+        self.assertEqual(self.load(), {"theme": "dark"})
+
+    def test_unwire_does_not_need_the_repo(self):
+        import shutil
+        repo = self.make_repo("gone")
+        run("wire", "--settings", self.s, "--repo", repo, "--apply")
+        data = self.load()
+        data["theme"] = "dark"
+        open(self.s, "w").write(json.dumps(data))
+        shutil.rmtree(repo)
+        run("unwire", "--settings", self.s, "--apply")
+        self.assertEqual(self.load(), {"theme": "dark"})
+
+    def test_nothing_to_remove_keeps_manifest_and_backup(self):
+        os.makedirs(os.path.dirname(self.s))
+        open(self.s, "w").write('{"a": 1}')
+        self.wire()
+        open(self.s, "w").write('{"a": 2}')  # user replaced the file, our entries gone
+        rc, out = run("unwire", "--settings", self.s, "--apply")
+        self.assertIn("nothing to remove", out)
+        self.assertTrue(os.path.exists(self.s + w.SUFFIX_MANIFEST))
+        self.assertTrue(os.path.exists(self.s + w.SUFFIX_BAK))
+
+    def test_guard_makes_a_missing_script_exit_zero(self):
+        import subprocess
+        repo = self.make_repo("tmp repo")
+        run("wire", "--settings", self.s, "--repo", repo, "--apply")
+        cmd = self.load()["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        r = subprocess.run(["sh", "-c", cmd], capture_output=True)
+        self.assertEqual(r.returncode, 0)
 
 if __name__ == "__main__":
     unittest.main()

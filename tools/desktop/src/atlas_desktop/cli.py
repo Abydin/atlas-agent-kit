@@ -1122,6 +1122,18 @@ def _arc_window_geometry(browser=None):
     return windows[0]
 
 
+# Never send a secret input's value out through `dom`. A password field, or any
+# field whose autocomplete token marks a credential or card number, reports
+# "[redacted]" instead of its value (both extraction branches use this).
+_DOM_TEXT_EXPR = (
+    "(el.innerText||"
+    "((el.type==='password'||"
+    "/(^|\\s)(current-password|new-password|one-time-code|cc-[a-z-]+)(\\s|$)/i"
+    ".test((el.getAttribute&&el.getAttribute('autocomplete'))||''))?'[redacted]':el.value)||"
+    "el.placeholder||'').trim().slice(0,80)"
+)
+
+
 def _dom_element_extract_js(selector, limit, include_pointer_scan=False):
     """
     include_pointer_scan (Bug #5, additive-only): ALSO includes any
@@ -1138,7 +1150,7 @@ def _dom_element_extract_js(selector, limit, include_pointer_scan=False):
         "Array.from(document.querySelectorAll(%s))"
         ".map(function(el){var r=el.getBoundingClientRect();"
         "return {el:el,tag:el.tagName,"
-        "text:(el.innerText||el.value||el.placeholder||'').trim().slice(0,80),"
+        "text:" + _DOM_TEXT_EXPR + ","
         "x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2),"
         "w:Math.round(r.width),h:Math.round(r.height)};})"
     ) % json.dumps(selector)
@@ -1149,7 +1161,7 @@ def _dom_element_extract_js(selector, limit, include_pointer_scan=False):
             "catch(e){return false;}})"
             ".map(function(el){var r=el.getBoundingClientRect();"
             "return {el:el,tag:el.tagName,"
-            "text:(el.innerText||el.value||el.placeholder||'').trim().slice(0,80),"
+            "text:" + _DOM_TEXT_EXPR + ","
             "x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2),"
             "w:Math.round(r.width),h:Math.round(r.height)};})"
         )
@@ -1690,10 +1702,37 @@ def real_click_verified(browser, rect, verify_fn):
     if browser_dpr and backing_scale and zoom_trustworthy:
         zoom_factor = browser_dpr / backing_scale
 
-    center_vx = rect.get("vx", 0) + rect.get("vw", 0) / 2.0
-    center_vy = rect.get("vy", 0) + rect.get("vh", 0) / 2.0
+    # Zoom outside a sane range means the dpr/backing-scale reading is wrong: clamp
+    # it rather than scale a click by a nonsense factor.
+    zoom_factor = min(max(zoom_factor, 0.25), 5.0)
+
+    def _refuse(reason, detail):
+        return {"ok": False, "verified": False, "verifiedBy": None, "method": "real-click",
+                "coords": None, "reason": reason, "jsGeometryCheck": geometry_detail,
+                "detail": detail}
+
+    try:
+        center_vx = float(rect.get("vx", 0)) + float(rect.get("vw", 0)) / 2.0
+        center_vy = float(rect.get("vy", 0)) + float(rect.get("vh", 0)) / 2.0
+    except (TypeError, ValueError):
+        return _refuse("bad-rect", "click rect is not numeric, refused before clicking")
+    if not (math.isfinite(center_vx) and math.isfinite(center_vy)):
+        return _refuse("bad-rect", "click rect is not finite, refused before clicking")
+    inner_w = (win_metrics or {}).get("innerW")
+    inner_h = (win_metrics or {}).get("innerH")
+    if not (isinstance(inner_w, (int, float)) and isinstance(inner_h, (int, float))
+            and inner_w > 0 and inner_h > 0):
+        return _refuse("no-viewport-size", "could not read the page viewport size, refusing to click blind")
+    if not (0 <= center_vx <= inner_w and 0 <= center_vy <= inner_h):
+        return _refuse("outside-viewport",
+                       "click point (%.0f,%.0f) is outside the page viewport (%sx%s), refused "
+                       "before clicking" % (center_vx, center_vy, inner_w, inner_h))
     abs_x, abs_y = _viewport_to_screen(ax_frame, top_chrome, left_chrome, zoom_factor,
                                         center_vx, center_vy)
+    if abs_y < ax_frame["y"] + top_chrome or abs_x < ax_frame["x"] + left_chrome:
+        return _refuse("inside-browser-chrome",
+                       "click point (%d,%d) is inside the browser's own toolbar or sidebar, "
+                       "refused before clicking" % (abs_x, abs_y))
 
     win_w = ax_frame.get("w") or 0
     win_h = ax_frame.get("h") or 0
@@ -1753,6 +1792,21 @@ def real_click_verified(browser, rect, verify_fn):
         "jsGeometryAgreesWithAx": geometry_agrees,
         "jsGeometryCheck": geometry_detail,
     }
+
+
+def click_dom_element_verified(browser, el):
+    """Click a DOM-derived element through the same bounds-checked path as
+    real_click_verified: the point is recomputed from the viewport rect and the
+    live AX window frame, never taken from a stale absolute x/y. Returns a dict
+    with an "error" key on any refusal, so callers keep their existing checks."""
+    try:
+        rect = {"vx": el["vx"], "vy": el["vy"], "vw": el.get("vw", 0), "vh": el.get("vh", 0)}
+    except KeyError:
+        return {"error": "element has no viewport rect, refusing to click an unverified point"}
+    out = real_click_verified(browser, rect, lambda: (True, "bounds-checked-only", None))
+    if not out.get("ok"):
+        out["error"] = "%s: %s" % (out.get("reason"), out.get("detail"))
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -3304,7 +3358,7 @@ def cmd_wait_dom(args):
                     if bad:
                         print(json.dumps(bad))
                         sys.exit(1)
-                    click_out = click_xy(el["x"], el["y"])
+                    click_out = click_dom_element_verified(browser, el)
                     out["clickResult"] = click_out
                     if "error" in click_out:
                         print(json.dumps(out))
@@ -3374,7 +3428,7 @@ def _run_macro_action_inner(action):
                         name_match = not name_wanted or name_wanted in (el.get("text") or "").lower()
                         if tag_match and name_match:
                             if action.get("click") and el.get("x") is not None:
-                                return click_xy(el["x"], el["y"])
+                                return click_dom_element_verified(browser, el)
                             return {"ok": True, "found": True, "element": el, "mode": "dom"}
                 time.sleep(0.5)
             return {"error": "dom wait timed out for role=%s name=%s"

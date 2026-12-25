@@ -1,6 +1,7 @@
 # secrets
 keys.env
 *.env
+.env.*
 !.env.example
 credentials.json
 token.json
@@ -37,5 +38,5 @@ voice/*.log
 *.bak-*
 
 # desktop tool local state
-tools/desktop/.calibration.json
+**/.calibration.json
 .pytest_cache/

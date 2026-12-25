@@ -14,7 +14,8 @@
 #   --yes          answer y to every question (non-interactive)
 #   --dry-run      print every action, change nothing
 #   --skip-tests   skip the smoke tests
-#   --skip-extras  skip the optional Python extras (chromadb and friends)
+#   --with-extras  also install the optional Python extras (requirements.txt:
+#                  chromadb and friends; unpinned and unaudited, so opt-in)
 #   --wire-claude  also merge the guardrail hooks into ~/.claude/settings.json
 #                  (backup first, diff shown, asks before writing)
 #   --claude-only  with --wire-claude: do only that step
@@ -25,11 +26,12 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 YES=0
 DRY=0
 SKIP_TESTS=0
-SKIP_EXTRAS=0
+WITH_EXTRAS=0
 WIRE=0
 CLAUDE_ONLY=0
 UNINSTALL=0
-YTDLP_PIN="2025.10.14"   # used only for the Linux venv install of yt-dlp
+YTDLP_PIN="2026.07.04"   # used only for the Linux venv install of yt-dlp; yt-dlp breaks often, bump it when a site stops working
+PNPM="pnpm@10.34.9"      # exact pnpm, run through npx
 
 usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; }
 
@@ -38,7 +40,7 @@ for arg in "$@"; do
     --yes|-y) YES=1 ;;
     --dry-run) DRY=1 ;;
     --skip-tests) SKIP_TESTS=1 ;;
-    --skip-extras) SKIP_EXTRAS=1 ;;
+    --with-extras) WITH_EXTRAS=1 ;;
     --wire-claude) WIRE=1 ;;
     --claude-only) CLAUDE_ONLY=1; WIRE=1 ;;
     --uninstall) UNINSTALL=1 ;;
@@ -87,6 +89,8 @@ wire_claude() {
   if ! have python3; then say "python3 is required for this step"; return 1; fi
   say "Settings file: $SETTINGS"
   say "Hooks come from config/claude-hooks.example.json (push gate, em-dash gate, command check, anti-surrender nudge)."
+  say "Each hook is guarded: if this repo is moved or deleted it silently allows instead of blocking."
+  say "Manual revert: copy $SETTINGS.atlas-agent-kit.bak over $SETTINGS (then delete the .json manifest next to it)."
   say "MCP servers are NOT written: they need your own credentials and allowlists."
   say "See mcp/mcp.example.json and run 'claude mcp add ...' for the ones you want."
   local out
@@ -115,6 +119,7 @@ uninstall_claude() {
     say "Skipped. Nothing was written."
   fi
   say "Left in place: .env, .venv, cockpit/node_modules. Delete them by hand if you want them gone."
+  say "If this repo is ever moved or deleted: copy $SETTINGS.atlas-agent-kit.bak over $SETTINGS, then delete $SETTINGS.atlas-agent-kit.json."
 }
 
 if [ "$UNINSTALL" -eq 1 ]; then uninstall_claude; exit $?; fi
@@ -143,7 +148,7 @@ else
   if have yt-dlp; then printf '  ok       %-9s %s\n' yt-dlp "$(command -v yt-dlp)"; else
     printf '  MISSING  %-9s %s\n' yt-dlp "tools/fetch_media (will be installed into .venv, pinned)"; fi
 fi
-have npx && printf '  ok       %-9s uses: npx --yes pnpm@10\n' pnpm || printf '  MISSING  %-9s comes with node (npx)\n' pnpm
+have npx && printf '  ok       %-9s uses: npx --yes pnpm@10.34.9\n' pnpm || printf '  MISSING  %-9s comes with node (npx)\n' pnpm
 have tmux && printf '  ok       %-9s\n' tmux || printf '  optional %-9s only for live agent dispatch\n' tmux
 
 if have node; then
@@ -198,12 +203,12 @@ if have python3; then
     act "Creating .venv" python3 -m venv "$ROOT/.venv" || say "venv creation failed (on Debian: apt-get install python3-venv)"
   fi
   if [ -x "$ROOT/.venv/bin/python" ]; then PY="$ROOT/.venv/bin/python"; fi
-  if [ "$SKIP_EXTRAS" -eq 1 ]; then
-    say "Skipping the optional Python extras (--skip-extras)."
-  else
+  if [ "$WITH_EXTRAS" -eq 1 ]; then
     say "Optional extras from requirements.txt are unpinned and unaudited (see the file); chromadb is a large download."
     act "Installing requirements.txt into .venv" "$ROOT/.venv/bin/python" -m pip install --quiet -r "$ROOT/requirements.txt" \
       || say "  extras failed to install; the core scripts and tests do not need them"
+  else
+    say "Skipping the optional Python extras (unpinned, unaudited). Add them with: ./install.sh --with-extras"
   fi
   if [ "$PLATFORM" = linux ] && ! have yt-dlp; then
     act "Installing yt-dlp==$YTDLP_PIN into .venv" "$ROOT/.venv/bin/python" -m pip install --quiet "yt-dlp==$YTDLP_PIN" \
@@ -219,7 +224,7 @@ fi
 step "Cockpit dependencies"
 if have npx; then
   act "Installing cockpit packages (frozen lockfile)" \
-    bash -c 'cd "$1/cockpit" && npx --yes pnpm@10 install --frozen-lockfile' _ "$ROOT" \
+    bash -c 'cd "$1/cockpit" && npx --yes "$2" install --frozen-lockfile' _ "$ROOT" "$PNPM" \
     || say "  cockpit install failed"
 else
   say "node/npx not found: skipping the cockpit."
@@ -239,7 +244,7 @@ else
     else RESULTS+=("python suites: FAIL"); fi
   else RESULTS+=("python suites: not run (no venv with pytest)"); fi
   if have npx && [ -d "$ROOT/cockpit/node_modules" ]; then
-    if ( cd "$ROOT/cockpit" && npx --yes pnpm@10 test ); then RESULTS+=("cockpit tests: PASS")
+    if ( cd "$ROOT/cockpit" && npx --yes "$PNPM" test ); then RESULTS+=("cockpit tests: PASS")
     else RESULTS+=("cockpit tests: FAIL"); fi
   else RESULTS+=("cockpit tests: not run (dependencies not installed)"); fi
 fi
@@ -259,7 +264,7 @@ Next, by hand (this script cannot do these):
      switch on the terminal app you run it from. For web pages also enable the browser's
      "Allow JavaScript from Apple Events". The tool drives your real, logged-in browser.
   3. Sign-ins (Gmail, Google Sheets, GitHub and so on) are per user and not shipped. Do them yourself.
-  4. Start the cockpit:  cd cockpit && npx --yes pnpm@10 build && npx --yes pnpm@10 start
+  4. Start the cockpit:  cd cockpit && npx --yes pnpm@10.34.9 build && npx --yes pnpm@10.34.9 start
      then open http://127.0.0.1:8444
   5. Optional: ./install.sh --wire-claude --claude-only   adds the guardrail hooks to Claude Code.
 MSG

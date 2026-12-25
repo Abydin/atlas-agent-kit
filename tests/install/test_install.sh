@@ -84,8 +84,9 @@ exit 0
 PYSTUB
 chmod +x "$STUBS"/*
 H3="$WORK/home3"; mkdir -p "$H3"
-run_real() { ( cd "$COPY" && HOME="$H3" PATH="$STUBS:/usr/bin:/bin" OPENROUTER_API_KEY=sk-test-sentinel-1234567890 bash ./install.sh --yes --skip-extras 2>&1 ); }
+run_real() { ( cd "$COPY" && HOME="$H3" PATH="$STUBS:/usr/bin:/bin" OPENROUTER_API_KEY=sk-test-sentinel-1234567890 bash ./install.sh --yes 2>&1 ); }
 out1="$(run_real)" || true
+case "$out1" in *"Skipping the optional Python extras"*) ok "extras are opt-in by default" ;; *) bad "extras are opt-in by default" ;; esac
 check ".env was created" test -f "$COPY/.env"
 mode="$(stat -f '%Lp' "$COPY/.env" 2>/dev/null || stat -c '%a' "$COPY/.env")"
 [ "$mode" = "600" ] && ok ".env is mode 0600" || bad ".env is mode 0600 (got $mode)"

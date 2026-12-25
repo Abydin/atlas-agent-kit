@@ -10,9 +10,18 @@ printed. With --apply the first wiring makes a backup of the original
 later runs never overwrite that backup. Existing keys and hooks are kept: only
 hook entries whose command is not already present are added.
 
+Each hook command is written as `[ -f 'X' ] && python3 'X' || exit 0`, so if the
+repo is later moved or deleted the hook silently allows instead of failing and
+blocking every tool call.
+
 unwire restores the backup when settings.json is byte-identical to what wiring
-wrote. If you changed the file since, it removes only the entries this tool
-added and keeps your edits. It never touches any other file.
+wrote. If you changed the file since, it removes only the exact commands this
+tool added (recorded in the manifest, so it works wherever the repo is now) and
+keeps your edits. It never touches any other file.
+
+Manual revert, if this repo is gone: copy PATH.atlas-agent-kit.bak over PATH
+(or delete PATH if no .bak exists because wiring created it), then delete
+PATH.atlas-agent-kit.json.
 """
 import argparse
 import difflib
@@ -67,23 +76,23 @@ def example_hooks(example_path, repo):
                 cmd = h.get("command", "")
                 if PLACEHOLDER in cmd:
                     head, _, rest = cmd.partition(PLACEHOLDER)
-                    cmd = head + shlex.quote(repo + rest)
+                    script = shlex.quote(repo + rest)
+                    cmd = f"[ -f {script} ] && {head}{script} || exit 0"
                 hooks.append({**h, "command": cmd})
             out[event].append({**{k: v for k, v in g.items() if k != "hooks"}, "hooks": hooks})
     return out
 
 
-def is_ours(command, repo):
-    return os.path.join(repo, "scripts", "hooks") in (command or "")
-
-
 def merge(settings, ours):
-    """Add our hook entries that are not already present. Returns (new settings, added count)."""
+    """Add our hook entries that are not already present.
+
+    Returns (new settings, list of the commands that were added).
+    """
     new = json.loads(json.dumps(settings))
     hooks = new.setdefault("hooks", {})
     if not isinstance(hooks, dict):
         sys.exit("refusing: settings 'hooks' is not an object")
-    added = 0
+    added = []
     for event, groups in ours.items():
         existing = hooks.setdefault(event, [])
         have = {h.get("command") for g in existing for h in g.get("hooks", [])}
@@ -97,11 +106,13 @@ def merge(settings, ours):
                 existing.append({**{k: v for k, v in g.items() if k != "hooks"}, "hooks": missing})
             else:
                 target.setdefault("hooks", []).extend(missing)
-            added += len(missing)
+            added.extend(h["command"] for h in missing)
     return new, added
 
 
-def strip_ours(settings, repo):
+def strip_commands(settings, commands):
+    """Remove hook entries whose command is exactly one of `commands`."""
+    commands = set(commands)
     new = json.loads(json.dumps(settings))
     removed = 0
     hooks = new.get("hooks")
@@ -109,7 +120,7 @@ def strip_ours(settings, repo):
         for event in list(hooks):
             groups = []
             for g in hooks[event]:
-                keep = [h for h in g.get("hooks", []) if not is_ours(h.get("command"), repo)]
+                keep = [h for h in g.get("hooks", []) if h.get("command") not in commands]
                 removed += len(g.get("hooks", [])) - len(keep)
                 if keep:
                     groups.append({**g, "hooks": keep})
@@ -147,7 +158,8 @@ def cmd_wire(a):
     repo = os.path.abspath(a.repo)
     example = a.hooks_example or os.path.join(repo, "config", "claude-hooks.example.json")
     settings, raw = read_settings(a.settings)
-    new, added = merge(settings, example_hooks(example, repo))
+    new, added_cmds = merge(settings, example_hooks(example, repo))
+    added = len(added_cmds)
     if not added:
         print("already wired: nothing to change")
         return 0
@@ -162,9 +174,10 @@ def cmd_wire(a):
         existed = raw is not None
         if existed:
             shutil.copy2(a.settings, bak)
-        meta = {"existed": existed, "backup": bak if existed else None, "repo": repo}
+        meta = {"existed": existed, "backup": bak if existed else None, "repo": repo, "added_commands": []}
     else:
         meta = json.load(open(manifest_path))
+    meta["added_commands"] = sorted(set(meta.get("added_commands", [])) | set(added_cmds))
     mode = os.stat(a.settings).st_mode & 0o777 if raw is not None else 0o600
     atomic_write(a.settings, new_raw, mode)
     meta["written_sha256"] = sha(new_raw)
@@ -190,14 +203,12 @@ def cmd_unwire(a):
         new_raw = None
         plan = "remove the settings file this tool created"
     else:
-        new, removed = strip_ours(settings, meta["repo"])
+        new, removed = strip_commands(settings, meta.get("added_commands", []))
         new_raw = render(new)
         plan = f"remove the {removed} entries this tool added and keep your later edits"
         if not removed:
-            print("nothing to remove: no entries of ours found")
-            if a.apply:
-                for p in (manifest_path,):
-                    os.unlink(p)
+            # keep the manifest and the backup: nothing was changed, so nothing is lost
+            print("nothing to remove: no entries of ours found (manifest and backup kept)")
             return 0
     print(f"unwire plan: {plan}")
     if new_raw is not None:
