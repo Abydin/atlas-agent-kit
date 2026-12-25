@@ -1125,11 +1125,13 @@ def _arc_window_geometry(browser=None):
 # Never send a secret input's value out through `dom`. A password field, or any
 # field whose autocomplete token marks a credential or card number, reports
 # "[redacted]" instead of its value (both extraction branches use this).
-_DOM_TEXT_EXPR = (
-    "(el.innerText||"
-    "((el.type==='password'||"
+_SECRET_FIELD_JS = (
+    "(el.type==='password'||"
     "/(^|\\s)(current-password|new-password|one-time-code|cc-[a-z-]+)(\\s|$)/i"
-    ".test((el.getAttribute&&el.getAttribute('autocomplete'))||''))?'[redacted]':el.value)||"
+    ".test((el.getAttribute&&el.getAttribute('autocomplete'))||''))"
+)
+_DOM_TEXT_EXPR = (
+    "(el.innerText||(" + _SECRET_FIELD_JS + "?'[redacted]':el.value)||"
     "el.placeholder||'').trim().slice(0,80)"
 )
 
@@ -1637,7 +1639,8 @@ def cmd_dom(args):
 # point of extracting it: a reader and a clicker that agree by construction.
 # ---------------------------------------------------------------------------
 
-def real_click_verified(browser, rect, verify_fn):
+def real_click_verified(browser, rect, verify_fn, top_chrome_override=None, left_chrome_override=None,
+                        pre_click_check=None):
     """
     rect: {"vx","vy","vw","vh"} in the page's CSS-pixel viewport (as
     returned by getBoundingClientRect()), the SAME shape dom_query/_dom
@@ -1655,6 +1658,12 @@ def real_click_verified(browser, rect, verify_fn):
     (never click blind), activate the browser FIRST and let that settle
     (defeats macOS's click-to-focus swallowing the actuating click when the
     app wasn't already frontmost), THEN cliclick, THEN call verify_fn.
+
+    top_chrome_override / left_chrome_override: the caller's --top-chrome /
+    --left-chrome values, passed to the same resolvers `dom` used.
+    pre_click_check: optional zero-arg callable returning (ok, detail), run
+    after every bounds check and BEFORE anything is clicked; a falsy ok refuses
+    the click (reason "wrong-element-under-point").
 
     Returns an envelope-shaped dict: {ok, verified, verifiedBy, method:
     "real-click", coords:{x,y,display}, reason, detail}. ok is set iff
@@ -1687,8 +1696,8 @@ def real_click_verified(browser, rect, verify_fn):
                                     "REJECTED, using AX frame as ground truth (Fix #1)")
 
     display = resolve_window_display(browser)
-    top_chrome, tcal, tsrc, tstale = get_top_chrome(browser, ax_frame, win_metrics, None)
-    left_chrome, lcal, lsrc, lstale = get_left_chrome(browser, ax_frame, win_metrics, None)
+    top_chrome, tcal, tsrc, tstale = get_top_chrome(browser, ax_frame, win_metrics, top_chrome_override)
+    left_chrome, lcal, lsrc, lstale = get_left_chrome(browser, ax_frame, win_metrics, left_chrome_override)
     # This is the ONE real-mouse escalation primitive (select's combobox
     # commit, fill's real-key path, click's web fallback all route through
     # here), so this is where an uncalibrated machine's FIRST real click
@@ -1768,6 +1777,13 @@ def real_click_verified(browser, rect, verify_fn):
                 "detail": ("computed click point (%d,%d) falls outside the target window, "
                            "refused before clicking" % (abs_x, abs_y))}
 
+    if pre_click_check is not None:
+        check_ok, check_detail = pre_click_check(center_vx, center_vy)
+        if not check_ok:
+            out = _refuse("wrong-element-under-point", check_detail)
+            out["coords"] = coords
+            return out
+
     # Activate-first (Bug #3's intermittency fix): when Arc wasn't already
     # frontmost, the FIRST synthetic click only raised the window (macOS's
     # own click-to-focus swallowed the actuating click). Explicitly
@@ -1794,16 +1810,55 @@ def real_click_verified(browser, rect, verify_fn):
     }
 
 
-def click_dom_element_verified(browser, el):
+def _element_under_point_js(tag, cx, cy, w, h):
+    """JS that answers whether the element at viewport point (cx, cy) is the matched
+    element (same tag and the same rect, within 2px) or a descendant of it."""
+    return (
+        "(function(){var cx=%s,cy=%s,w=%s,h=%s,tag=%s;"
+        "var n=document.elementFromPoint(cx,cy);var hit=n?n.tagName:null;"
+        "for(var i=0;n&&i<8;i++,n=n.parentElement){"
+        "if(n.tagName!==tag)continue;var r=n.getBoundingClientRect();"
+        "if(Math.abs(r.x+r.width/2-cx)<=2&&Math.abs(r.y+r.height/2-cy)<=2"
+        "&&Math.abs(r.width-w)<=2&&Math.abs(r.height-h)<=2)"
+        "return JSON.stringify({ok:true,hit:hit});}"
+        "return JSON.stringify({ok:false,hit:hit});})()"
+    ) % (json.dumps(cx), json.dumps(cy), json.dumps(w), json.dumps(h), json.dumps(tag))
+
+
+def click_dom_element_verified(browser, el, top_chrome=None, left_chrome=None):
     """Click a DOM-derived element through the same bounds-checked path as
-    real_click_verified: the point is recomputed from the viewport rect and the
-    live AX window frame, never taken from a stale absolute x/y. Returns a dict
-    with an "error" key on any refusal, so callers keep their existing checks."""
+    real_click_verified: the point is recomputed from the viewport position and
+    the live AX window frame, never taken from a stale absolute x/y.
+
+    dom_query's vx/vy are the element's CENTRE (and vw/vh its size), so the rect
+    handed to real_click_verified has zero size at that centre: passing the size
+    too would add half of it a second time and click the bottom-right corner.
+    Before clicking, document.elementFromPoint at that point must be the matched
+    element or a descendant of it. Returns a dict with an "error" key on any
+    refusal, so callers keep their existing checks."""
     try:
-        rect = {"vx": el["vx"], "vy": el["vy"], "vw": el.get("vw", 0), "vh": el.get("vh", 0)}
+        cx, cy = el["vx"], el["vy"]
     except KeyError:
-        return {"error": "element has no viewport rect, refusing to click an unverified point"}
-    out = real_click_verified(browser, rect, lambda: (True, "bounds-checked-only", None))
+        return {"error": "element has no viewport position, refusing to click an unverified point"}
+    w, h, tag = el.get("vw") or 0, el.get("vh") or 0, el.get("tag") or ""
+
+    def under_point(px, py):
+        ok, out, err = _arc_execute_js(_element_under_point_js(tag, px, py, w, h), browser)
+        if not ok or not out:
+            return False, "could not check the element under the click point (%s)" % (err or "no output")
+        try:
+            data = json.loads(json.loads(out) if out.startswith('"') else out)
+        except ValueError:
+            return False, "could not parse the element-under-point check"
+        if data.get("ok"):
+            return True, None
+        return False, ("the element under the click point is %s, not the matched %s; the page "
+                       "moved or the target is covered, refusing to click" % (data.get("hit"), tag))
+
+    out = real_click_verified(browser, {"vx": cx, "vy": cy, "vw": 0, "vh": 0},
+                              lambda: (True, "bounds-and-element-checked", None),
+                              top_chrome_override=top_chrome, left_chrome_override=left_chrome,
+                              pre_click_check=under_point)
     if not out.get("ok"):
         out["error"] = "%s: %s" % (out.get("reason"), out.get("detail"))
     return out
@@ -2682,8 +2737,10 @@ def _fill_set_js(value):
     ) % json.dumps(value)
 
 
-def _fill_read_js():
-    """Re-read after the settle. Does NOT remove the marker (fill() clears
+def _fill_read_js(wanted):
+    """Re-read after the settle. The comparison with `wanted` happens in the
+    page, and a secret field (the same predicate `dom` redacts by) never returns
+    its value: it reports "[redacted]" plus a `matches` boolean. Does NOT remove the marker (fill() clears
     it via the shared _cleanup_markers_js() on every exit path, same
     discipline as set_select()) -- a possible hand-to-human escalation
     still needs to find the same element by marker afterward."""
@@ -2696,10 +2753,14 @@ def _fill_read_js():
         "var errNode=findErrorNode(el);"
         "var errText=errNode?normalize(errNode.textContent):'';"
         "var r=el.getBoundingClientRect();"
-        "return JSON.stringify({status:'read',value:el.value,errorText:errText,tag:el.tagName,"
+        "var w=%s;var v=el.value;"
+        "var matches=(v===w)||(typeof v==='string'&&v.trim()===w.trim());"
+        "var secret=" + _SECRET_FIELD_JS + ";"
+        "return JSON.stringify({status:'read',value:secret?'[redacted]':v,matches:matches,"
+        "secret:secret,errorText:errText,tag:el.tagName,"
         "rect:{vx:r.x,vy:r.y,vw:r.width,vh:r.height}});"
         "})()"
-    )
+    ) % json.dumps(wanted)
 
 
 def _fill_check_focused_js():
@@ -2768,7 +2829,7 @@ def _escalate_fill_to_human(browser, value, label, current_value, validation_err
 
     error_after = validation_error
     current_after = current_value
-    ok2, out2, err2 = _arc_execute_js(_fill_read_js(), browser)
+    ok2, out2, err2 = _arc_execute_js(_fill_read_js(value), browser)
     if ok2 and out2:
         try:
             r2 = _parse_js_json(out2)
@@ -2802,7 +2863,7 @@ def _escalate_fill_to_human(browser, value, label, current_value, validation_err
         deadline = time.time() + wait_seconds(await_human_secs)
         while time.time() < deadline:
             time.sleep(1.0)
-            ok3, out3, _err3 = _arc_execute_js(_fill_read_js(), browser)
+            ok3, out3, _err3 = _arc_execute_js(_fill_read_js(value), browser)
             if ok3 and out3:
                 try:
                     r3 = _parse_js_json(out3)
@@ -2878,7 +2939,7 @@ def fill(browser, selector, name, index, value, press_enter=False, verify=True, 
                                      "ok cannot be asserted")
 
     time.sleep(0.08)
-    ok3, out3, err3 = _arc_execute_js(_fill_read_js(), browser)
+    ok3, out3, err3 = _arc_execute_js(_fill_read_js(value), browser)
     if not ok3 or not out3:
         _arc_execute_js(_cleanup_markers_js(), browser)
         return make_envelope(False, "fill", False, reason="execute-js-failed",
@@ -2898,8 +2959,11 @@ def fill(browser, selector, name, index, value, press_enter=False, verify=True, 
     error_text = read_result.get("errorText") or ""
     rect = read_result.get("rect") or rect
     target["rect"] = rect
-    value_info = {"wanted": value, "readback": readback, "validationError": error_text}
-    value_matches = (readback == value) or (isinstance(readback, str) and readback.strip() == value.strip())
+    secret = bool(read_result.get("secret"))
+    shown = "[redacted]" if secret else value
+    value_info = {"wanted": shown, "readback": readback, "validationError": error_text}
+    # The page compared the value (a secret field's value is never sent back).
+    value_matches = bool(read_result.get("matches"))
 
     if value_matches and not error_text:
         _arc_execute_js(_cleanup_markers_js(), browser)
@@ -2915,7 +2979,9 @@ def fill(browser, selector, name, index, value, press_enter=False, verify=True, 
         esc = _escalate_fill_to_human(browser, value, label, readback, error_text,
                                        error_text_before, rect, await_human_secs)
         _arc_execute_js(_cleanup_markers_js(), browser)
-        final_value = {"wanted": value, "readback": esc.get("currentValue", readback),
+        if secret and esc.get("detail"):
+            esc["detail"] = esc["detail"].replace(repr(value), repr(shown))
+        final_value = {"wanted": shown, "readback": esc.get("currentValue", readback),
                         "validationError": "" if esc.get("ok") else error_text}
         env = make_envelope(esc.get("ok", False), "fill", esc.get("verified", False),
                              verifiedBy=esc.get("verifiedBy"), method=esc.get("method", "js"),
@@ -2935,7 +3001,7 @@ def fill(browser, selector, name, index, value, press_enter=False, verify=True, 
     _arc_execute_js(_cleanup_markers_js(), browser)
     return make_envelope(False, "fill", False, reason="value-did-not-stick",
                           detail="native setter dispatched but readback %r != wanted %r"
-                                 % (readback, value),
+                                 % (readback, shown),
                           target=target, value=value_info)
 
 
@@ -3358,7 +3424,7 @@ def cmd_wait_dom(args):
                     if bad:
                         print(json.dumps(bad))
                         sys.exit(1)
-                    click_out = click_dom_element_verified(browser, el)
+                    click_out = click_dom_element_verified(browser, el, args.top_chrome, args.left_chrome)
                     out["clickResult"] = click_out
                     if "error" in click_out:
                         print(json.dumps(out))
@@ -3428,7 +3494,7 @@ def _run_macro_action_inner(action):
                         name_match = not name_wanted or name_wanted in (el.get("text") or "").lower()
                         if tag_match and name_match:
                             if action.get("click") and el.get("x") is not None:
-                                return click_dom_element_verified(browser, el)
+                                return click_dom_element_verified(browser, el, action.get("topChrome"), action.get("leftChrome"))
                             return {"ok": True, "found": True, "element": el, "mode": "dom"}
                 time.sleep(0.5)
             return {"error": "dom wait timed out for role=%s name=%s"
