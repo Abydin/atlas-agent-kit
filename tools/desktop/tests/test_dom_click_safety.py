@@ -24,13 +24,15 @@ def js_reply(obj):
 
 
 @contextlib.contextmanager
-def env(metrics=None, top=40, left=0, dpr=1.0, backing=1.0, under=True, page_elements=None):
+def env(metrics=None, top=40, left=0, dpr=1.0, backing=1.0, under=True, page_elements=None, under_raw=None, frames=None):
     if metrics is None:
         metrics = {"dpr": dpr, "innerW": 400, "innerH": 260}
     clicks = []
     with contextlib.ExitStack() as s:
         p = lambda name, fn: s.enter_context(mock.patch.object(desktop, name, fn))  # noqa: E731
-        p("_arc_window_geometry", lambda b: {"x": 100, "y": 100, "w": 400, "h": 300})
+        seq = list(frames or [])
+        p("_arc_window_geometry",
+          lambda b: (seq.pop(0) if len(seq) > 1 else seq[0]) if seq else {"x": 100, "y": 100, "w": 400, "h": 300})
         p("_dom_window_metrics", lambda b: metrics)
         p("_check_js_geometry_against_ax", lambda m, f: (True, {}))
         p("resolve_window_display", lambda b: None)
@@ -45,7 +47,10 @@ def env(metrics=None, top=40, left=0, dpr=1.0, backing=1.0, under=True, page_ele
 
         def fake_js(js, browser, *a, **k):
             if "elementFromPoint" in js:
-                return js_reply({"ok": bool(under), "hit": "DIV" if not under else "BUTTON"})
+                if under_raw is not None:
+                    return js_reply(under_raw[0])
+                good = under() if callable(under) else bool(under)
+                return js_reply({"ok": good, "hit": "DIV" if not good else "BUTTON"})
             if "querySelectorAll" in js:
                 return js_reply(page_elements or [])
             return js_reply({"outerW": 400, "outerH": 300, **metrics, "screenX": 100, "screenY": 100})
@@ -87,6 +92,45 @@ class DomClickBounds(unittest.TestCase):
         self.assertEqual(out["reason"], "wrong-element-under-point")
         self.assertIn("error", out)
         self.assertEqual(clicks, [])
+
+    def test_check_that_passes_before_activation_but_fails_after_makes_no_click(self):
+        state = {"activated": False}
+        with env(under=lambda: not state["activated"]) as clicks:
+            with mock.patch.object(desktop, "run_jxa_ax",
+                                   lambda *a, **k: state.update(activated=True) or {"ok": True}):
+                out = desktop.click_dom_element_verified("Chrome", el(150, 60, vw=200, vh=40))
+        self.assertEqual(out["reason"], "wrong-element-under-point")
+        self.assertEqual(clicks, [])
+
+    def test_check_runs_after_activate_and_settle_and_before_the_click(self):
+        order = []
+        with env() as clicks:
+            with mock.patch.object(desktop, "run_jxa_ax", lambda *a, **k: order.append("activate") or {"ok": True}), \
+                    mock.patch.object(desktop, "_element_under_point_js",
+                                      lambda *a: order.append("check") or "elementFromPoint"), \
+                    mock.patch.object(desktop.PLATFORM, "click_xy",
+                                      lambda x, y, **k: order.append("click") or {"ok": True}):
+                desktop.click_dom_element_verified("Chrome", el(150, 60))
+        self.assertEqual(order, ["activate", "check", "click"])
+
+    def test_window_that_moves_during_activation_is_refused(self):
+        moved = [{"x": 100, "y": 100, "w": 400, "h": 300}, {"x": 140, "y": 100, "w": 400, "h": 300}]
+        with env(frames=moved) as clicks:
+            out = desktop.click_dom_element_verified("Chrome", el(150, 60))
+        self.assertEqual(out["reason"], "window-moved-after-activate")
+        self.assertEqual(clicks, [])
+
+    def test_unexpected_check_replies_are_refused_cleanly(self):
+        for raw in (None, [], [1], 5, "text", {"ok": "false"}, {"ok": 1}, {"ok": "true"}, {}, {"hit": "BUTTON"}):
+            with env(under_raw=(raw,)) as clicks:
+                out = desktop.click_dom_element_verified("Chrome", el(150, 60))
+            self.assertEqual(out.get("reason"), "wrong-element-under-point", raw)
+            self.assertIn("error", out, raw)
+            self.assertEqual(clicks, [], raw)
+        with env(under_raw=({"ok": True},)) as clicks:
+            out = desktop.click_dom_element_verified("Chrome", el(150, 60))
+        self.assertTrue(out["ok"])
+        self.assertEqual(len(clicks), 1)
 
     def test_under_point_js_checks_tag_rect_and_ancestors(self):
         js = desktop._element_under_point_js("BUTTON", 150, 60, 200, 40)
@@ -190,8 +234,8 @@ class DomRedaction(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "node is needed to run the page JS")
 class FillReadRedaction(unittest.TestCase):
-    def read(self, wanted, **el):
-        js = desktop._fill_read_js(wanted)
+    def read(self, wanted, sticky=False, **el):
+        js = desktop._fill_read_js(wanted, sticky)
         fake = """
         const parent = {querySelector: () => null};
         const el = Object.assign({value: '', type: 'text', tagName: 'INPUT', parentElement: parent,
@@ -238,6 +282,20 @@ class FillReadRedaction(unittest.TestCase):
         self.assertTrue(out["matches"])
 
 
+    def test_sticky_secret_flag_redacts_even_if_the_field_type_changes(self):
+        out = self.read("hunter2", sticky=True, value="hunter2", type="text")
+        self.assertEqual(out["value"], "[redacted]")
+        self.assertTrue(out["matches"])
+        self.assertTrue(out["secret"])
+        plain = self.read("hunter2", value="hunter2", type="text")
+        self.assertEqual(plain["value"], "hunter2")
+
+    def test_set_js_reports_secret_before_changing_the_value(self):
+        js = desktop._fill_set_js("x")
+        self.assertLess(js.index("var secret="), js.index("setter.call"))
+        self.assertIn("secret:secret", js)
+
+
 class FillEnvelopeRedaction(unittest.TestCase):
     def run_fill(self, read_obj, wanted="hunter2"):
         def fake_js(js, browser, *a, **k):
@@ -264,6 +322,48 @@ class FillEnvelopeRedaction(unittest.TestCase):
                              "errorText": "", "rect": {"vx": 1, "vy": 1, "vw": 2, "vh": 2}})
         self.assertFalse(out["ok"])
         self.assertNotIn("hunter2", json.dumps(out))
+
+    SET = {"status": "set", "tag": "INPUT", "errorTextBefore": "", "rect": {"vx": 1, "vy": 1, "vw": 2, "vh": 2}}
+
+    def run_fill2(self, set_obj, read_objs, wanted="hunter2", **kw):
+        reads = list(read_objs)
+
+        def fake_js(js, browser, *a, **k):
+            if "status:'read'" in js:
+                return js_reply(reads.pop(0) if len(reads) > 1 else reads[0])
+            if "status:'set'" in js:
+                return js_reply(set_obj)
+            return js_reply({"status": "ok", "text": "Password"})
+        with mock.patch.object(desktop, "_arc_execute_js", fake_js), \
+                mock.patch.object(desktop, "_is_app_running", lambda b: True), \
+                mock.patch.object(desktop, "real_click_verified", lambda *a, **k: {"ok": False}), \
+                mock.patch.object(desktop.time, "sleep", lambda *_: None):
+            return desktop.fill("Chrome", "input", None, 0, wanted, **kw)
+
+    def test_field_that_was_password_at_set_time_stays_redacted_after_type_change(self):
+        # live read says type=text and returns the plain value; the set-time flag must win
+        leaky = {"status": "read", "value": "hunter2", "matches": True, "secret": False,
+                 "errorText": "", "rect": {"vx": 1, "vy": 1, "vw": 2, "vh": 2}}
+        out = self.run_fill2({**self.SET, "secret": True}, [leaky])
+        self.assertTrue(out["ok"])
+        self.assertNotIn("hunter2", json.dumps(out))
+        self.assertEqual(out["value"]["readback"], "[redacted]")
+
+    def test_escalation_after_type_change_never_shows_the_value(self):
+        leaky = {"status": "read", "value": "hunter2", "matches": True, "secret": False,
+                 "errorText": "bad format", "rect": {"vx": 1, "vy": 1, "vw": 2, "vh": 2}}
+        out = self.run_fill2({**self.SET, "secret": True}, [leaky])
+        self.assertFalse(out["ok"])
+        self.assertEqual(out["escalation"], "hand-to-human")
+        self.assertNotIn("hunter2", json.dumps(out))
+        self.assertEqual(out["field"]["currentValue"], "[redacted]")
+        self.assertEqual(out["value"]["readback"], "[redacted]")
+
+    def test_no_verify_does_not_echo_the_typed_value(self):
+        out = self.run_fill2({**self.SET, "secret": True}, [{}], verify=False)
+        self.assertFalse(out["ok"])
+        self.assertNotIn("hunter2", json.dumps(out))
+        self.assertNotIn("wanted", json.dumps(out))
 
     def test_plain_field_mismatch_still_reports_both_values(self):
         out = self.run_fill({"status": "read", "value": "bob", "matches": False, "secret": False,

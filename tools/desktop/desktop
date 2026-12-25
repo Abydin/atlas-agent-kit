@@ -1777,19 +1777,28 @@ def real_click_verified(browser, rect, verify_fn, top_chrome_override=None, left
                 "detail": ("computed click point (%d,%d) falls outside the target window, "
                            "refused before clicking" % (abs_x, abs_y))}
 
-    if pre_click_check is not None:
-        check_ok, check_detail = pre_click_check(center_vx, center_vy)
-        if not check_ok:
-            out = _refuse("wrong-element-under-point", check_detail)
-            out["coords"] = coords
-            return out
-
     # Activate-first (Bug #3's intermittency fix): when Arc wasn't already
     # frontmost, the FIRST synthetic click only raised the window (macOS's
     # own click-to-focus swallowed the actuating click). Explicitly
     # activating and letting it settle before clicking defeats that.
     run_jxa_ax("activate", {"app": browser})
     time.sleep(0.12)
+
+    # Re-check AFTER the activation and settle, immediately before the click:
+    # raising the window can move or resize it and let the page re-layout, so a
+    # check made earlier no longer proves what is under the point.
+    ax_frame_now = _arc_window_geometry(browser)
+    if not ax_frame_now or any(ax_frame_now.get(k) != ax_frame.get(k) for k in ("x", "y", "w", "h")):
+        out = _refuse("window-moved-after-activate",
+                      "the browser window moved or resized while activating, refused before clicking")
+        out["coords"] = coords
+        return out
+    if pre_click_check is not None:
+        check_ok, check_detail = pre_click_check(center_vx, center_vy)
+        if not check_ok:
+            out = _refuse("wrong-element-under-point", check_detail)
+            out["coords"] = coords
+            return out
 
     click_out = PLATFORM.click_xy(abs_x, abs_y)
     if "error" in click_out:
@@ -1847,10 +1856,12 @@ def click_dom_element_verified(browser, el, top_chrome=None, left_chrome=None):
         if not ok or not out:
             return False, "could not check the element under the click point (%s)" % (err or "no output")
         try:
-            data = json.loads(json.loads(out) if out.startswith('"') else out)
-        except ValueError:
+            data = _parse_js_json(out)
+        except (ValueError, TypeError):
             return False, "could not parse the element-under-point check"
-        if data.get("ok"):
+        if not isinstance(data, dict):
+            return False, "the element-under-point check returned something unexpected, refusing to click"
+        if data.get("ok") is True:
             return True, None
         return False, ("the element under the click point is %s, not the matched %s; the page "
                        "moved or the target is covered, refusing to click" % (data.get("hit"), tag))
@@ -2725,22 +2736,25 @@ def _fill_set_js(value):
         "detail:'target element lost (page may have re-rendered)'});"
         "var errBeforeNode=findErrorNode(el);"
         "var errBefore=errBeforeNode?normalize(errBeforeNode.textContent):'';"
+        "var secret=" + _SECRET_FIELD_JS + ";"
         "var setter=nativeSetterFor(el);"
         "setter.call(el,%s);"
         "el.dispatchEvent(new Event('input',{bubbles:true}));"
         "el.dispatchEvent(new Event('change',{bubbles:true}));"
         "el.blur();"
         "var r=el.getBoundingClientRect();"
-        "return JSON.stringify({status:'set',tag:el.tagName,errorTextBefore:errBefore,"
+        "return JSON.stringify({status:'set',tag:el.tagName,errorTextBefore:errBefore,secret:secret,"
         "rect:{vx:r.x,vy:r.y,vw:r.width,vh:r.height}});"
         "})()"
     ) % json.dumps(value)
 
 
-def _fill_read_js(wanted):
+def _fill_read_js(wanted, sticky_secret=False):
     """Re-read after the settle. The comparison with `wanted` happens in the
     page, and a secret field (the same predicate `dom` redacts by) never returns
-    its value: it reports "[redacted]" plus a `matches` boolean. Does NOT remove the marker (fill() clears
+    its value: it reports "[redacted]" plus a `matches` boolean. `sticky_secret`
+    is the classification made BEFORE the value was set: once true it stays true,
+    even if the page changes the field's type afterwards. Does NOT remove the marker (fill() clears
     it via the shared _cleanup_markers_js() on every exit path, same
     discipline as set_select()) -- a possible hand-to-human escalation
     still needs to find the same element by marker afterward."""
@@ -2755,12 +2769,12 @@ def _fill_read_js(wanted):
         "var r=el.getBoundingClientRect();"
         "var w=%s;var v=el.value;"
         "var matches=(v===w)||(typeof v==='string'&&v.trim()===w.trim());"
-        "var secret=" + _SECRET_FIELD_JS + ";"
+        "var secret=%s||" + _SECRET_FIELD_JS + ";"
         "return JSON.stringify({status:'read',value:secret?'[redacted]':v,matches:matches,"
         "secret:secret,errorText:errText,tag:el.tagName,"
         "rect:{vx:r.x,vy:r.y,vw:r.width,vh:r.height}});"
         "})()"
-    ) % json.dumps(wanted)
+    ) % (json.dumps(wanted), "true" if sticky_secret else "false")
 
 
 def _fill_check_focused_js():
@@ -2776,7 +2790,7 @@ def _fill_check_focused_js():
 
 
 def _escalate_fill_to_human(browser, value, label, current_value, validation_error,
-                             validation_error_before, rect, await_human_secs):
+                             validation_error_before, rect, await_human_secs, secret=False):
     """
     Section 5. Terminal, documented, non-looping. Called only when the
     native setter's value demonstrably reached the form (readback matched
@@ -2829,15 +2843,21 @@ def _escalate_fill_to_human(browser, value, label, current_value, validation_err
 
     error_after = validation_error
     current_after = current_value
-    ok2, out2, err2 = _arc_execute_js(_fill_read_js(value), browser)
+    ok2, out2, err2 = _arc_execute_js(_fill_read_js(value, secret), browser)
     if ok2 and out2:
         try:
             r2 = _parse_js_json(out2)
             if r2.get("status") == "read":
                 error_after = r2.get("errorText", "")
                 current_after = r2.get("value", current_value)
+                secret = secret or bool(r2.get("secret"))
         except ValueError:
             pass
+
+    # A field classified secret at any point stays secret: nothing below may show its value.
+    if secret:
+        current_after = "[redacted]"
+    shown_value = "[redacted]" if secret else value
 
     if not error_after:
         return {"ok": True, "verified": True, "verifiedBy": "error-cleared",
@@ -2856,14 +2876,14 @@ def _escalate_fill_to_human(browser, value, label, current_value, validation_err
         "field": {"label": label, "currentValue": current_after,
                   "validationError": error_after,
                   "validationErrorBefore": validation_error_before},
-        "detail": "Type %r into %s manually, then continue." % (value, label or "the field"),
+        "detail": "Type %r into %s manually, then continue." % (shown_value, label or "the field"),
     }
 
     if await_human_secs:
         deadline = time.time() + wait_seconds(await_human_secs)
         while time.time() < deadline:
             time.sleep(1.0)
-            ok3, out3, _err3 = _arc_execute_js(_fill_read_js(value), browser)
+            ok3, out3, _err3 = _arc_execute_js(_fill_read_js(value, secret), browser)
             if ok3 and out3:
                 try:
                     r3 = _parse_js_json(out3)
@@ -2873,7 +2893,7 @@ def _escalate_fill_to_human(browser, value, label, current_value, validation_err
                     escalation["ok"] = True
                     escalation["verified"] = True
                     escalation["verifiedBy"] = "error-cleared"
-                    escalation["currentValue"] = r3.get("value")
+                    escalation["currentValue"] = "[redacted]" if (secret or r3.get("secret")) else r3.get("value")
                     escalation["awaitedHuman"] = True
                     return escalation
         escalation["awaitedHuman"] = True
@@ -2926,6 +2946,9 @@ def fill(browser, selector, name, index, value, press_enter=False, verify=True, 
     # native setter ran), but it used to be dropped on the floor here -- the
     # hand-to-human escalation only ever surfaced the AFTER error.
     error_text_before = set_result.get("errorTextBefore") or ""
+    # Classified BEFORE the value was set and never relaxed afterwards: a page that
+    # flips the field's type mid-fill must not turn a secret into a showable value.
+    secret_at_set = bool(set_result.get("secret"))
 
     if not verify:
         # Section 4's `ok == verified` invariant holds even here -- skipping
@@ -2934,12 +2957,13 @@ def fill(browser, selector, name, index, value, press_enter=False, verify=True, 
         # --no-verify, not a way to force a false success.
         _arc_execute_js(_cleanup_markers_js(), browser)
         return make_envelope(False, "fill", False, method="js", target=target,
-                              value={"wanted": value}, reason="verification-skipped",
+                              reason="verification-skipped",
                               detail="--no-verify requested: value dispatched but not read back, "
-                                     "ok cannot be asserted")
+                                     "ok cannot be asserted (the typed value is not echoed here, "
+                                     "because this path cannot tell whether the field is secret)")
 
     time.sleep(0.08)
-    ok3, out3, err3 = _arc_execute_js(_fill_read_js(value), browser)
+    ok3, out3, err3 = _arc_execute_js(_fill_read_js(value, secret_at_set), browser)
     if not ok3 or not out3:
         _arc_execute_js(_cleanup_markers_js(), browser)
         return make_envelope(False, "fill", False, reason="execute-js-failed",
@@ -2959,7 +2983,9 @@ def fill(browser, selector, name, index, value, press_enter=False, verify=True, 
     error_text = read_result.get("errorText") or ""
     rect = read_result.get("rect") or rect
     target["rect"] = rect
-    secret = bool(read_result.get("secret"))
+    secret = secret_at_set or bool(read_result.get("secret"))
+    if secret:
+        readback = "[redacted]"
     shown = "[redacted]" if secret else value
     value_info = {"wanted": shown, "readback": readback, "validationError": error_text}
     # The page compared the value (a secret field's value is never sent back).
@@ -2977,7 +3003,7 @@ def fill(browser, selector, name, index, value, press_enter=False, verify=True, 
         # Value demonstrably reached the form, but the validator won't
         # clear -- section 5's hand-to-human case, not a plain failure.
         esc = _escalate_fill_to_human(browser, value, label, readback, error_text,
-                                       error_text_before, rect, await_human_secs)
+                                       error_text_before, rect, await_human_secs, secret=secret)
         _arc_execute_js(_cleanup_markers_js(), browser)
         if secret and esc.get("detail"):
             esc["detail"] = esc["detail"].replace(repr(value), repr(shown))
