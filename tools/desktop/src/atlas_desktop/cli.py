@@ -1130,6 +1130,19 @@ _SECRET_FIELD_JS = (
     "/(^|\\s)(current-password|new-password|one-time-code|cc-[a-z-]+)(\\s|$)/i"
     ".test((el.getAttribute&&el.getAttribute('autocomplete'))||''))"
 )
+# Page error text can echo what was typed, so for a secret field it never leaves the
+# page: only whether an error is present is kept.
+_ERROR_WITHHELD = "[error text withheld: secret field]"
+
+
+def _err_view(text, secret):
+    """The error text to show: the text itself, or the fixed marker (when there is
+    an error at all) for a secret field."""
+    if not secret:
+        return text
+    return _ERROR_WITHHELD if text else ""
+
+
 _DOM_TEXT_EXPR = (
     "(el.innerText||(" + _SECRET_FIELD_JS + "?'[redacted]':el.value)||"
     "el.placeholder||'').trim().slice(0,80)"
@@ -1857,14 +1870,15 @@ def click_dom_element_verified(browser, el, top_chrome=None, left_chrome=None):
             return False, "could not check the element under the click point (%s)" % (err or "no output")
         try:
             data = _parse_js_json(out)
-        except (ValueError, TypeError):
+        except Exception:  # includes RecursionError from a hostile deeply nested reply
             return False, "could not parse the element-under-point check"
         if not isinstance(data, dict):
             return False, "the element-under-point check returned something unexpected, refusing to click"
         if data.get("ok") is True:
             return True, None
         return False, ("the element under the click point is %s, not the matched %s; the page "
-                       "moved or the target is covered, refusing to click" % (data.get("hit"), tag))
+                       "moved or the target is covered, refusing to click"
+                       % (re.sub(r"[\x00-\x1f\x7f-\x9f]", "", str(data.get("hit")))[:80], tag))
 
     out = real_click_verified(browser, {"vx": cx, "vy": cy, "vw": 0, "vh": 0},
                               lambda: (True, "bounds-and-element-checked", None),
@@ -2737,6 +2751,7 @@ def _fill_set_js(value):
         "var errBeforeNode=findErrorNode(el);"
         "var errBefore=errBeforeNode?normalize(errBeforeNode.textContent):'';"
         "var secret=" + _SECRET_FIELD_JS + ";"
+        "if(secret&&errBefore)errBefore=" + json.dumps(_ERROR_WITHHELD) + ";"
         "var setter=nativeSetterFor(el);"
         "setter.call(el,%s);"
         "el.dispatchEvent(new Event('input',{bubbles:true}));"
@@ -2770,6 +2785,7 @@ def _fill_read_js(wanted, sticky_secret=False):
         "var w=%s;var v=el.value;"
         "var matches=(v===w)||(typeof v==='string'&&v.trim()===w.trim());"
         "var secret=%s||" + _SECRET_FIELD_JS + ";"
+        "if(secret&&errText)errText=" + json.dumps(_ERROR_WITHHELD) + ";"
         "return JSON.stringify({status:'read',value:secret?'[redacted]':v,matches:matches,"
         "secret:secret,errorText:errText,tag:el.tagName,"
         "rect:{vx:r.x,vy:r.y,vw:r.width,vh:r.height}});"
@@ -2854,15 +2870,29 @@ def _escalate_fill_to_human(browser, value, label, current_value, validation_err
         except ValueError:
             pass
 
-    # A field classified secret at any point stays secret: nothing below may show its value.
-    if secret:
-        current_after = "[redacted]"
-    shown_value = "[redacted]" if secret else value
+    def _detail():
+        return "Type %r into %s manually, then continue." % (
+            "[redacted]" if secret else value, label or "the field")
+
+    def _finish(esc):
+        """Every returned dict goes through here. The secret flag only ever turns on,
+        and once on, nothing in the result shows the value or the page's error text."""
+        esc["secret"] = secret
+        if secret:
+            esc["currentValue"] = "[redacted]"
+            if "detail" in esc and not esc.get("ok"):
+                esc["detail"] = _detail()
+            field = esc.get("field")
+            if field:
+                field["currentValue"] = "[redacted]"
+                field["validationError"] = _err_view(field.get("validationError"), True)
+                field["validationErrorBefore"] = _err_view(field.get("validationErrorBefore"), True)
+        return esc
 
     if not error_after:
-        return {"ok": True, "verified": True, "verifiedBy": "error-cleared",
-                "method": "js->real-key" if real_key_attempted else "js",
-                "currentValue": current_after}
+        return _finish({"ok": True, "verified": True, "verifiedBy": "error-cleared",
+                        "method": "js->real-key" if real_key_attempted else "js",
+                        "currentValue": current_after})
 
     escalation = {
         "ok": False, "verified": False, "verifiedBy": None,
@@ -2876,8 +2906,9 @@ def _escalate_fill_to_human(browser, value, label, current_value, validation_err
         "field": {"label": label, "currentValue": current_after,
                   "validationError": error_after,
                   "validationErrorBefore": validation_error_before},
-        "detail": "Type %r into %s manually, then continue." % (shown_value, label or "the field"),
+        "detail": _detail(),
     }
+    _finish(escalation)
 
     if await_human_secs:
         deadline = time.time() + wait_seconds(await_human_secs)
@@ -2889,16 +2920,20 @@ def _escalate_fill_to_human(browser, value, label, current_value, validation_err
                     r3 = _parse_js_json(out3)
                 except ValueError:
                     r3 = None
-                if r3 and r3.get("status") == "read" and not r3.get("errorText"):
-                    escalation["ok"] = True
-                    escalation["verified"] = True
-                    escalation["verifiedBy"] = "error-cleared"
-                    escalation["currentValue"] = "[redacted]" if (secret or r3.get("secret")) else r3.get("value")
-                    escalation["awaitedHuman"] = True
-                    return escalation
+                if r3 and r3.get("status") == "read":
+                    # monotonic: a field that turns secret mid-wait is redacted from here on
+                    secret = secret or bool(r3.get("secret"))
+                    _finish(escalation)
+                    if not r3.get("errorText"):
+                        escalation["ok"] = True
+                        escalation["verified"] = True
+                        escalation["verifiedBy"] = "error-cleared"
+                        escalation["currentValue"] = r3.get("value")
+                        escalation["awaitedHuman"] = True
+                        return _finish(escalation)
         escalation["awaitedHuman"] = True
         escalation["awaitTimedOut"] = True
-    return escalation
+    return _finish(escalation)
 
 
 def fill(browser, selector, name, index, value, press_enter=False, verify=True, await_human_secs=None):
@@ -2987,6 +3022,7 @@ def fill(browser, selector, name, index, value, press_enter=False, verify=True, 
     if secret:
         readback = "[redacted]"
     shown = "[redacted]" if secret else value
+    error_text = _err_view(error_text, secret)
     value_info = {"wanted": shown, "readback": readback, "validationError": error_text}
     # The page compared the value (a secret field's value is never sent back).
     value_matches = bool(read_result.get("matches"))
@@ -3005,10 +3041,12 @@ def fill(browser, selector, name, index, value, press_enter=False, verify=True, 
         esc = _escalate_fill_to_human(browser, value, label, readback, error_text,
                                        error_text_before, rect, await_human_secs, secret=secret)
         _arc_execute_js(_cleanup_markers_js(), browser)
-        if secret and esc.get("detail"):
-            esc["detail"] = esc["detail"].replace(repr(value), repr(shown))
+        secret = secret or bool(esc.get("secret"))
+        shown = "[redacted]" if secret else value
+        if secret and esc.get("detail") and not esc.get("ok"):
+            esc["detail"] = "Type %r into %s manually, then continue." % (shown, label or "the field")
         final_value = {"wanted": shown, "readback": esc.get("currentValue", readback),
-                        "validationError": "" if esc.get("ok") else error_text}
+                        "validationError": "" if esc.get("ok") else _err_view(error_text, secret)}
         env = make_envelope(esc.get("ok", False), "fill", esc.get("verified", False),
                              verifiedBy=esc.get("verifiedBy"), method=esc.get("method", "js"),
                              target=target, value=final_value,
