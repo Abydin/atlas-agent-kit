@@ -25,7 +25,7 @@ cd ..
 ATLAS_HOME="$PWD" python3 -m pytest -q scripts facade
 ```
 
-`scripts/test-all.sh` runs both.
+`scripts/test-all.sh` runs both. The tools and the installer have their own tests: `python3 -m pytest -q tools/fetch_media tools/gen_image`, `(cd tools/desktop && python3 -m pytest -q tests)` and `bash tests/install/test_install.sh`.
 
 ## Pull requests
 

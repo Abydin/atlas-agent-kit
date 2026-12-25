@@ -6,6 +6,17 @@ It is the engine extracted from a personal agent setup, cleaned of personal data
 
 Status: early, local use only. The agents are driven through the Claude Code CLI inside tmux sessions, so you need that installed to use the dispatch features. The console, memory scripts, router and hooks run without it.
 
+## Quick start
+
+```bash
+git clone <your-copy-of-this-repo> atlas-agent-kit
+cd atlas-agent-kit
+./install.sh --dry-run      # prints every action, changes nothing
+./install.sh                # checks prerequisites, asks before installing anything
+```
+
+The installer checks git, node (pnpm runs through `npx pnpm@10`), python3, yt-dlp, ffmpeg and, on macOS, cliclick. It shows the exact list of missing packages and asks y/N before running `brew install` (`--yes` answers for you; it never runs sudo and never pipes a download into a shell). It creates a local `.env` from `.env.example` (mode 0600, no keys), builds `.venv`, installs the cockpit dependencies, runs the fast test suites and prints the manual steps it cannot do: your API keys, the macOS Accessibility permission for desktop control, and any account sign-ins. It is safe to run twice. `./install.sh --wire-claude` also merges the guardrail hooks into `~/.claude/settings.json` after backing it up and showing a diff, and `./install.sh --uninstall` undoes that. Linux is supported where the tools allow: the script prints the apt command for you to run instead of running it.
+
 ## What is in the box
 
 | Piece | Where | What it does |
@@ -17,6 +28,7 @@ Status: early, local use only. The agents are driven through the Claude Code CLI
 | Model router | `facade/` | Routes cheap tasks to free OpenRouter models first, falls back to local Ollama, with per-model cooldowns. Per-agent provider and model choice lives in `config/model-routing.json`. |
 | MCP wiring | `mcp/` | Example MCP registration plus a small Google Sheets server as a fail-closed allowlist example. |
 | Voice | `voice/` | Optional speech-to-text and text-to-speech servers and a wake-word listener. Needs model downloads. |
+| Tools | `tools/` | Three standalone CLIs: media fetch (yt-dlp), image generation (OpenRouter) and desktop control (macOS accessibility tree). See `tools/README.md`. |
 
 ## Architecture in one picture
 
@@ -47,8 +59,8 @@ git clone <your-copy-of-this-repo> atlas-agent-kit
 cd atlas-agent-kit
 
 # 1. Config (optional for a first look; needed for the router)
-cp .env.example config/keys.env && chmod 600 config/keys.env
-#    edit config/keys.env and set OPENROUTER_API_KEY if you want the free-model router
+cp .env.example .env && chmod 600 .env      # install.sh does this for you
+#    edit .env and set OPENROUTER_API_KEY if you want the free-model router; load it with: set -a; . ./.env; set +a
 
 # 2. Cockpit
 cd cockpit
@@ -117,11 +129,12 @@ Details and the threat model are in `docs/SAFETY-MODEL.md`. Report vulnerabiliti
 
 ## Honest limitations
 
+- What is not here: the original setup's supervisor, reconciler, job-hunt and personal automation, the browser cookie import, the persistent knowledge index and the memory library save mode. `tools/` covers only the three tools listed above. The desktop tool's Windows and Linux backends are included but lightly exercised.
 - Built and exercised on macOS. The Python and Node code is portable in principle, but Linux and Windows are untested. Some scripts assume Homebrew style paths when you do not override them with environment variables.
 - Live agent dispatch needs the Claude Code CLI and tmux. That CLI needs its own account. The kit adds no paid service, but it does not remove that dependency. Without it you still get the console, router, memory scripts and hooks.
 - `pnpm lint` reports 0 errors and about 80 warnings inherited from the original code. `pnpm build` and `pnpm test` pass. Test files are excluded from the TypeScript build check (their typings are loose); vitest still runs them.
 - Several cockpit panels have no data source in this extract and show empty or stale states: the machine health panel (its probe script was not included), the unblock and supervisor surfaces, and the morning brief.
-- Design documents under `docs/` mention components that were left out of this extract (supervisor, reconciler, desktop control). They are kept because code comments cite them.
+- Design documents under `docs/` mention components that were left out of this extract (supervisor, reconciler). They are kept because code comments cite them.
 - The cockpit reads optional personal files if they exist (`~/.claude/CLAUDE.md`, `~/.claude/atlas-session.md`) to fill the About page. If they are absent those panels are simply empty.
 - Voice features need large model downloads (`voice/fetch_models.sh`) and a wake-word model you train yourself. They were not exercised as part of this extract.
 - Per-agent model routing in `config/model-routing.json` names provider models by the aliases the author used. Edit it for the providers you actually have.
@@ -130,6 +143,8 @@ Details and the threat model are in `docs/SAFETY-MODEL.md`. Report vulnerabiliti
 ## Repository layout
 
 ```
+install.sh one-command setup (see Quick start)
+tools/     media fetch, image generation, desktop control (tools/README.md)
 cockpit/   Next.js console (app/, components/, lib/, config/agent-permissions.json)
 agents/    role charters, pantheon roster, handoff and spine docs, relationships
 scripts/   memory layer, hooks/, ledger, learning loop

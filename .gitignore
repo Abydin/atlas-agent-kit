@@ -35,3 +35,7 @@ voice/*.log
 .DS_Store
 *.bak
 *.bak-*
+
+# desktop tool local state
+tools/desktop/.calibration.json
+.pytest_cache/

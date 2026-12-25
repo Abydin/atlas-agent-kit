@@ -20,7 +20,7 @@ Responses are best effort, with no SLA. There is no bug bounty.
 - Agents run with the permissions you give them in `cockpit/config/agent-permissions.json`. That file is deny-by-default for outward actions, spend, secret reads and cross-repo writes, but arg matching on shell commands is imperfect. Treat it as defense in depth, not a sandbox.
 - Hooks are guards, not walls. They fail open on error by design.
 - The memory writer confines writes to configured memory folders and snapshots a file before an update. A poisoned proposal pointing outside those folders is refused.
-- Secrets live in `config/keys.env`, which is gitignored. The cockpit config API masks secret-looking keys when it lists them.
+- Secrets live in `.env` (created by `install.sh`, mode 0600) or `config/keys.env`, both gitignored. The cockpit config API masks secret-looking keys when it lists them.
 
 See `docs/SAFETY-MODEL.md` for the full design.
 
