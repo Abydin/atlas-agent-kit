@@ -24,8 +24,6 @@ prefix wins). Anything that matches no project root falls back to "home".
 import json
 import os
 
-ATLAS_HOME = os.environ.get("ATLAS_HOME") or os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__)))
 
 
 def _default_config():
@@ -54,6 +52,19 @@ def _is_config_string(value):
             and not any(0xd800 <= ord(ch) <= 0xdfff for ch in value))
 
 
+def _is_supported_path(value):
+    """Accept absolute POSIX and current-user tilde paths only."""
+    return (_is_config_string(value) and
+            (value.startswith("/") or value == "~" or value.startswith("~/")))
+
+
+# Relative/named-user paths depend on launch CWD/user resolution and do not
+# have portable semantics across the Python and cockpit processes.
+_atlas_home = os.environ.get("ATLAS_HOME")
+ATLAS_HOME = (os.path.expanduser(_atlas_home) if _is_supported_path(_atlas_home)
+              else os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
 def _is_string_record(value):
     return isinstance(value, dict) and all(
         _is_config_string(key) and _is_config_string(item)
@@ -71,7 +82,7 @@ def load_config():
     widening what the memory writer may touch."""
     cfg = _default_config()
     path = os.environ.get("ATLAS_MEMORY_CONFIG")
-    if not path:
+    if not _is_supported_path(path):
         return cfg
     try:
         with open(os.path.expanduser(path), encoding="utf-8") as fh:
@@ -83,10 +94,12 @@ def load_config():
     folders = data.get("folders", cfg["folders"])
     # Match cockpit/lib/memoryRoots.ts: accept only nonempty string keys and
     # values, and retain the home fallback required by project routing.
-    if not _is_string_record(folders) or "home" not in folders:
+    if (not _is_string_record(folders) or "home" not in folders
+            or not all(_is_supported_path(value) for value in folders.values())):
         return cfg
     roots = data.get("project_roots", cfg["project_roots"] if "kit" in folders else {})
-    if not _is_string_record(roots) or any(key not in folders for key in roots.values()):
+    if (not _is_string_record(roots) or any(key not in folders for key in roots.values())
+            or not all(_is_supported_path(root) for root in roots)):
         return cfg
     return {
         "folders": folders,

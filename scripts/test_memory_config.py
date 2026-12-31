@@ -39,23 +39,24 @@ class MemoryConfigTests(unittest.TestCase):
         self.config.write_text(json.dumps(value))
         return self._python_config()
 
-    def _python_config(self):
+    def _python_config(self, cwd=None):
+        script_dir = str(REPO / "scripts")
         result = subprocess.run(
             [sys.executable, "-c",
-             "import json, memory_config; print(json.dumps(memory_config.load_config()))"],
-            cwd=REPO / "scripts", env=self.env, capture_output=True, text=True, check=True)
+             f"import sys; sys.path.insert(0, {script_dir!r}); import json, memory_config; print(json.dumps(memory_config.load_config()))"],
+            cwd=cwd or REPO / "scripts", env=self.env, capture_output=True, text=True, check=True)
         return json.loads(result.stdout)
 
-    def _node_json(self, query):
+    def _node_json(self, query, cwd=None):
         uri = (REPO / "cockpit/lib/memoryRoots.ts").as_uri()
         script = f'import {{DEFAULT_MEMORY_FOLDERS, isUnderKnownMemoryRoot}} from {json.dumps(uri)}; console.log(JSON.stringify({query}));'
         result = subprocess.run(
             [NODE, "--experimental-strip-types", "--input-type=module", "-e", script],
-            cwd=REPO, env=self.env, capture_output=True, text=True, check=True)
+            cwd=cwd or REPO / "cockpit", env=self.env, capture_output=True, text=True, check=True)
         return json.loads(result.stdout)
 
-    def _node_folders(self):
-        return self._node_json("DEFAULT_MEMORY_FOLDERS")
+    def _node_folders(self, cwd=None):
+        return self._node_json("DEFAULT_MEMORY_FOLDERS", cwd)
 
     def test_nonobject_and_invalid_folder_shapes_fall_back(self):
         for value in (None, [], "bad", 123, {"folders": ["bad"]},
@@ -91,8 +92,8 @@ class MemoryConfigTests(unittest.TestCase):
             {}, None, [], {"folders": ["bad"]}, {"folders": {"home": 0}},
             {"folders": {"kit": "/synthetic/kit"}},
             {"folders": {"home": "/synthetic/home", "project": "/synthetic/project"}},
-            {"folders": {"home": "/synthetic/home"}, "project_roots": {"x": "missing"}},
-            {"folders": {"home": "/synthetic/home"}, "project_roots": {"x": "home"}},
+            {"folders": {"home": "/synthetic/home"}, "project_roots": {"/synthetic/x": "missing"}},
+            {"folders": {"home": "/synthetic/home"}, "project_roots": {"/synthetic/x": "home"}},
         ):
             with self.subTest(value=value):
                 python = self.config_results(value)["folders"]
@@ -130,6 +131,102 @@ class MemoryConfigTests(unittest.TestCase):
         if NODE_STRIP_TYPES:
             self.assertEqual(self._node_folders(), expected)
 
+    def test_relative_and_named_user_paths_fall_back_independent_of_cwd(self):
+        python_cwd = self.home / "python-cwd"
+        node_cwd = self.home / "node-cwd"
+        python_cwd.mkdir()
+        node_cwd.mkdir()
+        for value in ("memory", "../memory", "~nonexistent-user", "~nonexistent-user/memory"):
+            for config in (
+                {"folders": {"home": value}},
+                {"folders": {"home": "/synthetic/home"}, "project_roots": {value: "home"}},
+            ):
+                with self.subTest(config=config):
+                    self.config.write_text(json.dumps(config))
+                    self.assertEqual(self._python_config(python_cwd)["folders"], self.defaults)
+                    if NODE_STRIP_TYPES:
+                        self.assertEqual(self._node_folders(node_cwd), self.defaults)
+
+    def test_env_config_paths_use_absolute_or_current_tilde(self):
+        python_cwd = self.home / "python-cwd"
+        node_cwd = self.home / "node-cwd"
+        python_cwd.mkdir()
+        node_cwd.mkdir()
+        for folder in (python_cwd, node_cwd):
+            (folder / "local.json").write_text(json.dumps({"folders": {"home": "/unexpected/home"}}))
+        for config_path in ("local.json", "~nonexistent-user/config.json"):
+            with self.subTest(config_path=config_path):
+                self.env["ATLAS_MEMORY_CONFIG"] = config_path
+                self.assertEqual(self._python_config(python_cwd)["folders"], self.defaults)
+                if NODE_STRIP_TYPES:
+                    self.assertEqual(self._node_folders(node_cwd), self.defaults)
+
+        # Config file itself may be reached through a directory symlink and .. .
+        branch = self.home / "branch"
+        nested = branch / "nested"
+        nested.mkdir(parents=True)
+        (self.home / "link").symlink_to(nested)
+        (self.home / "settings.json").write_text(json.dumps({"folders": {"home": "/lexical/home"}}))
+        (branch / "settings.json").write_text(json.dumps({"folders": {"home": "/actual/home"}}))
+        self.env["ATLAS_MEMORY_CONFIG"] = "~/link/../settings.json"
+        self.assertEqual(self._python_config(python_cwd)["folders"], {"home": "/actual/home"})
+        if NODE_STRIP_TYPES:
+            self.assertEqual(self._node_folders(node_cwd), {"home": "/actual/home"})
+
+    def test_atlas_home_env_paths_preserve_raw_current_tilde(self):
+        self.env.pop("ATLAS_MEMORY_CONFIG", None)
+        # Invalid overrides select the conventional checkout fallback.
+        for value in ("relative-kit", "~nonexistent-user/kit"):
+            self.env["ATLAS_HOME"] = value
+            expected = {"home": str(REPO / "memory" / "home"),
+                        "kit": str(REPO / "memory" / "kit")}
+            self.assertEqual(self._python_config()["folders"], expected)
+            if NODE_STRIP_TYPES:
+                self.assertEqual(self._node_folders(), expected)
+
+        self.env["ATLAS_HOME"] = "~/link/../kit"
+        expected = {"home": str(self.home) + "/link/../kit/memory/home",
+                    "kit": str(self.home) + "/link/../kit/memory/kit"}
+        self.assertEqual(self._python_config()["folders"], expected)
+        if NODE_STRIP_TYPES:
+            self.assertEqual(self._node_folders(), expected)
+        self.env["ATLAS_HOME"] = "~"
+        expected = {"home": str(self.home / "memory" / "home"),
+                    "kit": str(self.home / "memory" / "kit")}
+        self.assertEqual(self._python_config()["folders"], expected)
+        if NODE_STRIP_TYPES:
+            self.assertEqual(self._node_folders(), expected)
+
+    @unittest.skipUnless(NODE_STRIP_TYPES, "Node >=22.6 needed to import TS directly")
+    def test_symlink_parent_traversal_before_realpath_both_runtimes(self):
+        branch = self.home / "branch"
+        nested = branch / "nested"
+        nested.mkdir(parents=True)
+        (self.home / "link").symlink_to(nested)
+        actual = branch / "memory"
+        actual.mkdir()
+        lexical = self.home / "memory"
+        lexical.mkdir()
+        actual_file = actual / "x.md"
+        lexical_file = lexical / "x.md"
+        actual_file.write_text("synthetic actual")
+        lexical_file.write_text("synthetic lexical")
+        targets = [str(actual_file), str(lexical_file), str(self.home) + "/link/../memory/x.md"]
+        self.config_results({"folders": {"home": "~/link/../memory"}})
+        self._assert_confinement_parity(targets, [True, False, True])
+        # A path with a missing intermediate directory is not reachable;
+        # neither side may widen access via lexical normalization.
+        self.config_results({"folders": {"home": "~/not-created/../memory"}})
+        self._assert_confinement_parity(targets, [False, False, False])
+
+    def _assert_confinement_parity(self, targets, expected):
+        python = subprocess.run(
+            [sys.executable, "-c",
+             "import apply_distill as ad, json; print(json.dumps([ad._assert_under_known_root(p) for p in " + repr(targets) + "]))"],
+            cwd=REPO / "scripts", env=self.env, capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(python.stdout), expected)
+        self.assertEqual(self._node_json(json.dumps(targets) + ".map(isUnderKnownMemoryRoot)"), expected)
+
     @unittest.skipUnless(NODE_STRIP_TYPES, "Node >=22.6 needed to import TS directly")
     def test_real_read_and_write_path_confinement_stays_aligned(self):
         root = self.home / "memory with spaces" / "home"
@@ -142,13 +239,7 @@ class MemoryConfigTests(unittest.TestCase):
         escaping_link.symlink_to(outside)
         self.config_results({"folders": {"home": "~/memory with spaces/home"}})
         targets = [str(inside), str(outside), str(escaping_link)]
-        python = subprocess.run(
-            [sys.executable, "-c",
-             "import apply_distill as ad, json; print(json.dumps([ad._assert_under_known_root(p) for p in " + repr(targets) + "]))"],
-            cwd=REPO / "scripts", env=self.env, capture_output=True, text=True, check=True)
-        self.assertEqual(json.loads(python.stdout), [True, False, False])
-        self.assertEqual(self._node_json(json.dumps(targets) + ".map(isUnderKnownMemoryRoot)"),
-                         [True, False, False])
+        self._assert_confinement_parity(targets, [True, False, False])
 
 
 if __name__ == "__main__":

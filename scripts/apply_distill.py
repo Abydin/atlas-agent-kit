@@ -44,10 +44,18 @@ def _known_roots():
     _DEFAULT_FOLDERS entry, plus DISTILL_MEMORY_ROOT (the test seam) when set.
     Computed fresh each call so an env-scoped DISTILL_MEMORY_ROOT set mid-test
     is always picked up (no stale caching across the module's lifetime)."""
-    roots = [os.path.realpath(os.path.expanduser(p)) for p in _DEFAULT_FOLDERS.values()]
+    candidates = list(_DEFAULT_FOLDERS.values())
     root_override = os.environ.get("DISTILL_MEMORY_ROOT")
     if root_override:
-        roots.append(os.path.realpath(os.path.expanduser(root_override)))
+        candidates.append(root_override)
+    # Existing directory roots only. realpath(nonexistent/../existing)
+    # can otherwise claim a directory the kernel cannot actually reach.
+    # ADD creates legitimate new roots before a subsequent UPDATE needs them.
+    roots = []
+    for candidate in candidates:
+        expanded = os.path.expanduser(candidate)
+        if os.path.isdir(expanded):
+            roots.append(os.path.realpath(expanded))
     return roots
 
 
