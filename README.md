@@ -104,7 +104,7 @@ python3 scripts/role_context.py recall calliope "technical writing"
 python3 -m unittest discover -s scripts -p test_role_context.py
 ```
 
-The helper returns JSON excerpts from one selected role's `skills/*.md` only. A query with no lexical match returns `[]`; it does not load an entire playbook or make a model call. This is an opt-in local utility, **not** a new dispatch backend. The console's live dispatch still requires Claude Code and tmux. See [Role context and portable handoffs](docs/ROLE-CONTEXT.md) for limits, trust boundaries and a synthetic handoff example.
+The helper returns JSON excerpts from one selected role's `skills/*.md` only. Its default corpus follows `ATLAS_HOME` (or the checkout when unset); `--agents-dir` overrides it. A query with no lexical match returns `[]`; it does not load an entire playbook or make a model call. This is an opt-in local utility, **not** a new dispatch backend. The console's live dispatch still requires Claude Code and tmux. See [Role context and portable handoffs](docs/ROLE-CONTEXT.md) for limits, trust boundaries and a synthetic handoff example.
 
 ## Configuration reference
 
