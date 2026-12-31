@@ -17,8 +17,8 @@ The JSON shape:
   }
 
 `folders` maps a folder key to the directory that holds that folder's memory
-markdown files. `project_roots` maps a working directory prefix to a folder key
-so a memory distilled from a session in that project is filed there (longest
+markdown files, including the required "home" fallback. `project_roots` maps a
+working directory prefix to a folder key so a memory distilled from a session in that project is filed there (longest
 prefix wins). Anything that matches no project root falls back to "home".
 """
 import json
@@ -38,6 +38,17 @@ def _default_config():
     }
 
 
+def _is_string_record(value):
+    return isinstance(value, dict) and all(
+        isinstance(key, str) and key.strip() and isinstance(item, str) and item.strip()
+        for key, item in value.items()
+    )
+
+
+def _reject_json_constant(value):
+    raise ValueError("non-JSON constant")
+
+
 def load_config():
     """Return {"folders": {...}, "project_roots": {...}}. Never raises: an
     unreadable or malformed config falls back to the defaults rather than
@@ -48,15 +59,23 @@ def load_config():
         return cfg
     try:
         with open(os.path.expanduser(path), encoding="utf-8") as fh:
-            data = json.load(fh)
-    except (OSError, ValueError):
+            data = json.load(fh, parse_constant=_reject_json_constant)
+    except (OSError, ValueError, RecursionError):
         return cfg
-    if isinstance(data.get("folders"), dict) and data["folders"]:
-        cfg["folders"] = {str(k): str(v) for k, v in data["folders"].items()}
-    if isinstance(data.get("project_roots"), dict):
-        cfg["project_roots"] = {
-            os.path.expanduser(str(k)): str(v) for k, v in data["project_roots"].items()}
-    return cfg
+    if not isinstance(data, dict):
+        return cfg
+    folders = data.get("folders", cfg["folders"])
+    # Match cockpit/lib/memoryRoots.ts: accept only nonempty string keys and
+    # values, and retain the home fallback required by project routing.
+    if not _is_string_record(folders) or "home" not in folders:
+        return cfg
+    roots = data.get("project_roots", cfg["project_roots"] if "kit" in folders else {})
+    if not _is_string_record(roots) or any(key not in folders for key in roots.values()):
+        return cfg
+    return {
+        "folders": folders,
+        "project_roots": {os.path.expanduser(root): key for root, key in roots.items()},
+    }
 
 
 def memory_folders():

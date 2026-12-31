@@ -13,6 +13,20 @@ import path from "node:path";
 const ATLAS_HOME_DIR =
   process.env.ATLAS_HOME || path.resolve(process.cwd(), "..");
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return isRecord(value) && Object.entries(value).every(
+    ([key, item]) => key.trim().length > 0 && typeof item === "string" && item.trim().length > 0
+  );
+}
+
+function owns(record: Record<string, unknown>, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(record, key);
+}
+
 /**
  * Folder key -> directory. Defaults to two folders under ATLAS_HOME/memory.
  * Override by pointing ATLAS_MEMORY_CONFIG at a JSON file shaped like
@@ -27,10 +41,18 @@ function loadFolders(): Record<string, string> {
   const cfg = process.env.ATLAS_MEMORY_CONFIG;
   if (!cfg) return fallback;
   try {
-    const parsed = JSON.parse(fs.readFileSync(expandHome(cfg), "utf-8"));
-    if (parsed && typeof parsed.folders === "object" && Object.keys(parsed.folders).length) {
-      return parsed.folders as Record<string, string>;
+    const parsed: unknown = JSON.parse(fs.readFileSync(expandHome(cfg), "utf-8"));
+    if (!isRecord(parsed)) return fallback;
+    // Keep acceptance and fallback aligned with scripts/memory_config.py.
+    const folders = owns(parsed, "folders") ? parsed.folders : fallback;
+    if (!isStringRecord(folders) || !owns(folders, "home")) return fallback;
+    if (owns(parsed, "project_roots")) {
+      const roots = parsed.project_roots;
+      if (!isStringRecord(roots) || Object.values(roots).some((key) => !owns(folders, key))) {
+        return fallback;
+      }
     }
+    return folders;
   } catch {
     // unreadable config: fall back to the defaults rather than widening access
   }

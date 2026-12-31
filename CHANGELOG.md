@@ -6,5 +6,6 @@
 - Add deterministic synthetic tests for role isolation, path handling, truncation, no-match and JSON CLI output.
 - Document portable task handoff guidance, safety boundaries and existing runtime limitations.
 - Honor the configured `ATLAS_HOME` for role context, score whole source tokens rather than clipped fragments, and keep ordinary fenced code examples intact at section boundaries.
+- Validate memory-folder configuration consistently in Python and the cockpit, including malformed JSON and missing folder targets. Update the routing regression tests to use actual shared config and synthetic project roots.
 
 The existing Claude Code/tmux dispatch, approval gates, memory writers and cockpit runtime are unchanged. This release candidate adds no new provider integration or hosted service.
