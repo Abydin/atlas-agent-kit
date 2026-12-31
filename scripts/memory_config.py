@@ -38,9 +38,25 @@ def _default_config():
     }
 
 
+# Explicit shared whitespace set (Unicode White_Space, Python's extra
+# separator controls, and the ECMAScript BOM). Native trim/strip disagree.
+_CONFIG_WHITESPACE = ("\u0009\u000a\u000b\u000c\u000d\u001c\u001d\u001e\u001f"
+                      "\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004"
+                      "\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f"
+                      "\u205f\u3000\ufeff")
+
+
+def _is_config_string(value):
+    # JSON decoders may admit an unpaired surrogate escape or an embedded NUL;
+    # neither can be used portably as a filesystem path or folder key.
+    return (isinstance(value, str) and bool(value.strip(_CONFIG_WHITESPACE))
+            and "\x00" not in value
+            and not any(0xd800 <= ord(ch) <= 0xdfff for ch in value))
+
+
 def _is_string_record(value):
     return isinstance(value, dict) and all(
-        isinstance(key, str) and key.strip() and isinstance(item, str) and item.strip()
+        _is_config_string(key) and _is_config_string(item)
         for key, item in value.items()
     )
 

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { TextDecoder } from "node:util";
 
 /**
  * TS mirror of scripts/apply_distill.py's memory folders +
@@ -17,9 +18,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+// Explicit shared whitespace set: see scripts/memory_config.py. JS trim()
+// and Python strip() do not agree on NEL, BOM and separator controls.
+const CONFIG_WHITESPACE_ONLY = /^[\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*$/u;
+
+function isConfigString(value: unknown): value is string {
+  // Unicode mode matches lone surrogates here, not valid surrogate pairs.
+  return typeof value === "string" && !CONFIG_WHITESPACE_ONLY.test(value)
+    && !/[\u0000\ud800-\udfff]/u.test(value);
+}
+
 function isStringRecord(value: unknown): value is Record<string, string> {
   return isRecord(value) && Object.entries(value).every(
-    ([key, item]) => key.trim().length > 0 && typeof item === "string" && item.trim().length > 0
+    ([key, item]) => isConfigString(key) && isConfigString(item)
   );
 }
 
@@ -41,7 +52,11 @@ function loadFolders(): Record<string, string> {
   const cfg = process.env.ATLAS_MEMORY_CONFIG;
   if (!cfg) return fallback;
   try {
-    const parsed: unknown = JSON.parse(fs.readFileSync(expandHome(cfg), "utf-8"));
+    // Match Python's strict UTF-8 read. Do not replace invalid byte sequences
+    // with U+FFFD, or consume a BOM which Python's JSON parser rejects.
+    const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
+      .decode(fs.readFileSync(expandHome(cfg)));
+    const parsed: unknown = JSON.parse(text);
     if (!isRecord(parsed)) return fallback;
     // Keep acceptance and fallback aligned with scripts/memory_config.py.
     const folders = owns(parsed, "folders") ? parsed.folders : fallback;

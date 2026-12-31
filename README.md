@@ -92,7 +92,7 @@ The push gate blocks `git push` and `gh pr create` until you create the go-ahead
 
 ### Memory folders
 
-Memory folders are configured, never hard-coded. By default there are two, under `memory/`. To use your own, copy `config/memory-roots.example.json`, edit it, and point `ATLAS_MEMORY_CONFIG` at it. The cockpit and Python scripts read the same file and validate the same folder shape. Keep a `home` folder and use nonempty string paths; every `project_roots` target must name a configured folder. Malformed configuration falls back to the two built-in folders. Restart the cockpit after changing this file so it reloads the configuration.
+Memory folders are configured, never hard-coded. By default there are two, under `memory/`. To use your own, copy `config/memory-roots.example.json`, edit it, and point `ATLAS_MEMORY_CONFIG` at it. The cockpit and Python scripts read the same file and validate the same folder shape. Keep a `home` folder and use nonempty string paths; every `project_roots` target must name a configured folder. Malformed configuration (including invalid UTF-8, whitespace-only values, or invalid Unicode/NUL in paths or keys) falls back to the two built-in folders. Restart the cockpit after changing this file so it reloads the configuration.
 
 ### Optional provider-neutral role context
 
