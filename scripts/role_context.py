@@ -13,6 +13,8 @@ import re
 import stat
 from pathlib import Path
 
+from memory_config import ATLAS_HOME
+
 MAX_FILE_BYTES = 64 * 1024
 MAX_FILES = 32
 MAX_RESULTS = 3
@@ -139,7 +141,9 @@ def recall(agents_dir, role, query):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    atlas_home = Path(os.environ.get("ATLAS_HOME") or Path(__file__).resolve().parents[1])
+    # Use the same absolute/current-user tilde policy and checkout fallback
+    # as the shared memory configuration. Explicit corpus selection still wins.
+    atlas_home = Path(ATLAS_HOME)
     parser.add_argument("--agents-dir", type=Path, default=atlas_home / "agents")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list", help="list available role names (no charter contents)")

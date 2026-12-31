@@ -79,6 +79,46 @@ class RoleContextTests(unittest.TestCase):
             env=env, text=True, capture_output=True, check=True)
         self.assertEqual(json.loads(override.stdout), ["chosen"])
 
+    def test_cli_expands_current_user_tilde_home(self):
+        env = dict(os.environ, HOME=self.tmp.name, ATLAS_HOME="~")
+        self.write("tilde.md", "## Retry\nOnly the synthetic home has this note.")
+        script = str(Path(role_context.__file__).resolve())
+        with tempfile.TemporaryDirectory() as cwd:
+            for configured in ("~", "~/"):
+                with self.subTest(configured=configured):
+                    env["ATLAS_HOME"] = configured
+                    listing = subprocess.run([sys.executable, script, "list"], cwd=cwd, env=env,
+                                             text=True, capture_output=True, check=True)
+                    self.assertEqual(json.loads(listing.stdout), ["reviewer", "writer"])
+                    result = subprocess.run([sys.executable, script, "recall", "reviewer", "retry"],
+                                            cwd=cwd, env=env, text=True, capture_output=True, check=True)
+                    self.assertEqual(json.loads(result.stdout)[0]["source"], "reviewer/skills/tilde.md")
+            # A nested current-user tilde path is supported as well.
+            nested = Path(self.tmp.name) / "kit" / "agents" / "synthetic"
+            nested.mkdir(parents=True)
+            (nested / "AGENT.md").write_text("# Synthetic")
+            env["ATLAS_HOME"] = "~/kit"
+            result = subprocess.run([sys.executable, script, "list"], cwd=cwd, env=env,
+                                    text=True, capture_output=True, check=True)
+            self.assertEqual(json.loads(result.stdout), ["synthetic"])
+
+    def test_unsupported_env_home_uses_checkout_and_explicit_override_still_wins(self):
+        script = str(Path(role_context.__file__).resolve())
+        checkout_roles = role_context.list_roles(Path(script).parents[1] / "agents")
+        # A tempting relative corpus must never become the environment default.
+        with tempfile.TemporaryDirectory() as cwd:
+            for unsupported in ("relative", "~synthetic-other-user/kit"):
+                root = Path(cwd) / unsupported / "agents" / "unapproved"
+                root.mkdir(parents=True)
+                (root / "AGENT.md").write_text("# Unapproved")
+                env = dict(os.environ, HOME=self.tmp.name, ATLAS_HOME=unsupported)
+                listing = subprocess.run([sys.executable, script, "list"], cwd=cwd, env=env,
+                                         text=True, capture_output=True, check=True)
+                self.assertEqual(json.loads(listing.stdout), checkout_roles)
+                override = subprocess.run([sys.executable, script, "--agents-dir", str(self.root), "list"],
+                                          cwd=cwd, env=env, text=True, capture_output=True, check=True)
+                self.assertEqual(json.loads(override.stdout), ["reviewer", "writer"])
+
     def test_window_does_not_score_right_clipped_word(self):
         self.write("right.md", "x" * (role_context.MAX_EXCERPT - 6) + " retrying")
         self.assertEqual(role_context.recall(self.root, "reviewer", "retry"), [])

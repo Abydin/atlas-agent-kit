@@ -12,7 +12,7 @@ python3 scripts/role_context.py recall calliope "technical writing"
 python3 -m unittest discover -s scripts -p test_role_context.py
 ```
 
-These commands need no package installation, model, credentials or network. The default root is `$ATLAS_HOME/agents/` when `ATLAS_HOME` is configured, otherwise this checkout's `agents/`. Use `--agents-dir agents` to select the checkout explicitly if a different home is configured. An empty result (`[]`) is valid and means no matching excerpt. The role helper does not read `AGENT.md` contents or arbitrary memory; the role directory must simply contain a regular `AGENT.md` file to be discoverable.
+These commands need no package installation, model, credentials or network. The default root is `$ATLAS_HOME/agents/` when a supported absolute or current-user tilde path is configured, otherwise this checkout's `agents/`. The same `ATLAS_HOME` path policy as memory configuration applies; a supported but missing configured root reports an error rather than silently reading another corpus. Use `--agents-dir agents` to select the checkout explicitly if a different home is configured. An empty result (`[]`) is valid and means no matching excerpt. The role helper does not read `AGENT.md` contents or arbitrary memory; the role directory must simply contain a regular `AGENT.md` file to be discoverable.
 
 To try your own **synthetic** notes in a temporary directory:
 
