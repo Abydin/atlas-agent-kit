@@ -12,7 +12,7 @@ python3 scripts/role_context.py recall calliope "technical writing"
 python3 -m unittest discover -s scripts -p test_role_context.py
 ```
 
-These commands need no package installation, model, credentials or network. The default root is this checkout's `agents/`. An empty result (`[]`) is valid and means no matching excerpt. The role helper does not read `AGENT.md` contents or arbitrary memory; the role directory must simply contain a regular `AGENT.md` file to be discoverable.
+These commands need no package installation, model, credentials or network. The default root is `$ATLAS_HOME/agents/` when a supported absolute or current-user tilde path is configured, otherwise this checkout's `agents/`. The same `ATLAS_HOME` path policy as memory configuration applies; a supported but missing configured root reports an error rather than silently reading another corpus. Use `--agents-dir agents` to select the checkout explicitly if a different home is configured. An empty result (`[]`) is valid and means no matching excerpt. The role helper does not read `AGENT.md` contents or arbitrary memory; the role directory must simply contain a regular `AGENT.md` file to be discoverable.
 
 To try your own **synthetic** notes in a temporary directory:
 
@@ -35,7 +35,7 @@ The response is JSON, e.g.:
 ]
 ```
 
-`--agents-dir` selects a corpus explicitly. It does not locate a user's private memory. Choose an approved corpus intended for the task; do not import an entire home directory.
+`--agents-dir` overrides the configured default and selects a corpus explicitly. Neither setting searches a user's arbitrary private memory. Choose an approved corpus intended for the task; do not import an entire home directory.
 
 ## Data flow
 
@@ -49,7 +49,7 @@ caller chooses task and role
   -> structured task result and any approval request
 ```
 
-Retrieval is deterministic lexical word matching, not semantic search; it is intentionally a small dependency-free alternative to injecting whole role skill files. It considers at most 32 direct Markdown files, each at most 64 KiB, in lexical filename order. It ignores symlink files and directories below the selected root and skips oversized/invalid UTF-8 input. An excerpt is at most 1,166 Python characters, with at most three from distinct Markdown sections (total at most 3,498 excerpt characters, excluding source labels and JSON encoding). A query is limited to 256 characters. It may miss synonyms, matches in skipped files, or context outside a window. The helper is not designed to resist an adversary modifying the same filesystem concurrently. It is not a secret scanner or a permission grant. It makes no modifications.
+Retrieval is deterministic lexical word matching, not semantic search. Complete case-folded words are matched before excerpt clipping, and ordinary backtick/tilde fenced examples are kept together when splitting ATX-heading sections. Long examples can still span bounded windows. It is intentionally a small dependency-free alternative to injecting whole role skill files. It considers at most 32 direct Markdown files, each at most 64 KiB, in lexical filename order. It ignores symlink files and directories below the selected root and skips oversized/invalid UTF-8 input. An excerpt is at most 1,166 Python characters, with at most three from distinct Markdown sections (total at most 3,498 excerpt characters, excluding source labels and JSON encoding). A query is limited to 256 characters. It may miss synonyms, matches in skipped files, or context outside a window. The helper is not designed to resist an adversary modifying the same filesystem concurrently. It is not a secret scanner or a permission grant. It makes no modifications.
 
 ## Handoff across tools or providers
 

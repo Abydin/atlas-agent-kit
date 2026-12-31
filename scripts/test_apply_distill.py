@@ -500,12 +500,10 @@ def test_real_memory_root_not_touched_when_env_scoped():
           "feedback-distill-must-not-leak.md" not in after)
 
 
-def test_route_ts_target_folders_match_default_folders():
-    """The cockpit route re-validates target_folder against its own hardcoded
-    list. That list drifted once already: `client-a` was added here and never
-    there, so every Client A memory 400'd at staging and could never reach the
-    approvals rail. A comment asking two humans to keep two lists in sync is
-    not a mechanism. This is."""
+def test_route_ts_target_folders_use_shared_config():
+    """The route must derive its allowed target keys from the shared loader.
+    The separate test_memory_config.py verifies loader parity at runtime
+    with synthetic custom and malformed configurations."""
     import re
     import pathlib
 
@@ -516,18 +514,12 @@ def test_route_ts_target_folders_match_default_folders():
         return  # cockpit not checked out in this tree; nothing to guard
 
     text = route.read_text(encoding="utf-8")
-    match = re.search(r"VALID_TARGET_FOLDERS\s*=\s*\[(.*?)\]", text, re.S)
-    check("VALID_TARGET_FOLDERS found in route.ts", bool(match))
-    if not match:
-        return
-    in_route = {chunk.strip().strip('"').strip("'") for chunk in match.group(1).split(",")}
-    in_route.discard("")
-
-    in_applier = set(_clean_import()._DEFAULT_FOLDERS)
-    check("route.ts VALID_TARGET_FOLDERS matches _DEFAULT_FOLDERS "
-          f"(only-applier={sorted(in_applier - in_route)} "
-          f"only-route={sorted(in_route - in_applier)})",
-          in_route == in_applier)
+    check("route imports DEFAULT_MEMORY_FOLDERS from the shared loader",
+          bool(re.search(r'import\s*\{\s*DEFAULT_MEMORY_FOLDERS\s*\}\s*from\s*["\']@/lib/memoryRoots["\']', text)))
+    check("route allowed folder keys come from shared config (not a hardcoded list)",
+          bool(re.search(r"const\s+VALID_TARGET_FOLDERS\s*=\s*Object\.keys\(DEFAULT_MEMORY_FOLDERS\)", text)))
+    check("route checks the requested target folder against those keys",
+          bool(re.search(r"!VALID_TARGET_FOLDERS\.includes\(o\.target_folder\b", text)))
 
 
 def main():
@@ -544,7 +536,7 @@ def main():
     test_add_cross_session_collision_does_not_clobber()
     test_noop_writes_nothing()
     test_real_memory_root_not_touched_when_env_scoped()
-    test_route_ts_target_folders_match_default_folders()
+    test_route_ts_target_folders_use_shared_config()
     if failures:
         print(f"\n{len(failures)} FAILED: {failures}")
         sys.exit(1)

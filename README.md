@@ -92,7 +92,7 @@ The push gate blocks `git push` and `gh pr create` until you create the go-ahead
 
 ### Memory folders
 
-Memory folders are configured, never hard-coded. By default there are two, under `memory/`. To use your own, copy `config/memory-roots.example.json`, edit it, and point `ATLAS_MEMORY_CONFIG` at it. The cockpit and the Python scripts read the same file, so they cannot drift apart.
+Memory folders are configured, never hard-coded. By default there are two, under `memory/`. To use your own, copy `config/memory-roots.example.json`, edit it, and point `ATLAS_MEMORY_CONFIG` at it. The cockpit and Python scripts read the same file and validate the same folder shape. Keep a `home` folder and use absolute POSIX paths or current-user `~` / `~/...` paths for folders and project roots; every `project_roots` target must name a configured folder. Relative paths and named-user tilde paths are unsupported because their meaning can vary by process or machine. Malformed configuration (including invalid UTF-8, whitespace-only values, or invalid Unicode/NUL in paths or keys) falls back to the two built-in folders. Use the same supported path syntax for `ATLAS_MEMORY_CONFIG` and `ATLAS_HOME`; invalid config-file paths are ignored, and an invalid or unset `ATLAS_HOME` uses the checkout default (start the cockpit from its `cockpit/` directory). Existing roots are resolved against the filesystem rather than lexically collapsing paths through symlinks. Restart the cockpit after changing this file so it reloads the configuration.
 
 ### Optional provider-neutral role context
 
@@ -104,7 +104,7 @@ python3 scripts/role_context.py recall calliope "technical writing"
 python3 -m unittest discover -s scripts -p test_role_context.py
 ```
 
-The helper returns JSON excerpts from one selected role's `skills/*.md` only. A query with no lexical match returns `[]`; it does not load an entire playbook or make a model call. This is an opt-in local utility, **not** a new dispatch backend. The console's live dispatch still requires Claude Code and tmux. See [Role context and portable handoffs](docs/ROLE-CONTEXT.md) for limits, trust boundaries and a synthetic handoff example.
+The helper returns JSON excerpts from one selected role's `skills/*.md` only. Its default corpus follows `ATLAS_HOME` (or the checkout when unset); `--agents-dir` overrides it. A query with no lexical match returns `[]`; it does not load an entire playbook or make a model call. This is an opt-in local utility, **not** a new dispatch backend. The console's live dispatch still requires Claude Code and tmux. See [Role context and portable handoffs](docs/ROLE-CONTEXT.md) for limits, trust boundaries and a synthetic handoff example.
 
 ## Configuration reference
 

@@ -35,6 +35,7 @@ _ATLAS_HOME = os.environ.get("ATLAS_HOME") or os.path.dirname(os.path.dirname(os
 import sys
 import tempfile
 import contextlib
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -178,22 +179,40 @@ def test_updates_field_with_no_exact_match_is_a_hard_error_not_add():
 
 
 def test_project_memory_routes_by_cwd_not_hardcoded_kit():
-    """The actual bug under test: route_target_folder() used to hardcode
-    "atlas-agent-kit" for every `project`-type memory regardless of which project it
-    was about. A project candidate distilled from inside example-app, with
-    no explicit target_folder, must route to "example-app" -- not "atlas-agent-kit"."""
+    """A configured project cwd routes to its longest matching folder, not
+    a hardcoded kit. Use a synthetic config: example-app isn't installed by
+    default in the public kit."""
     print("\ntest_project_memory_routes_by_cwd_not_hardcoded_kit")
-    ds = _import()
-    ds.recall_detailed_v2 = lambda query, k=5: []
-    app_cwd = os.path.expanduser("~/Documents/Code/example-app/some/nested/subdir")
-    ops = ds.distill([{
-        "type": "project",
-        "description": "Example App insurance-expiry field rollout status",
-        "body": "Driver and owner insurance-expiry fields shipped to staging.",
-    }], origin_session_id="sess-cwd-1", cwd=app_cwd)
-    check("one op emitted", len(ops) == 1)
-    check("routed to example-app, not the old hardcoded atlas-agent-kit",
-          ops[0]["target_folder"] == "example-app")
+    with tempfile.TemporaryDirectory() as tmp:
+        app = os.path.join(tmp, "code", "example-app")
+        mobile = os.path.join(app, "apps", "mobile")
+        cfg = os.path.join(tmp, "memory-config.json")
+        with open(cfg, "w", encoding="utf-8") as f:
+            json.dump({
+                "folders": {
+                    "home": os.path.join(tmp, "memory-home"),
+                    "example-app": os.path.join(tmp, "memory-app"),
+                    "example-mobile": os.path.join(tmp, "memory-mobile"),
+                },
+                "project_roots": {app: "example-app", mobile: "example-mobile"},
+            }, f)
+        with patch.dict(os.environ, {"ATLAS_MEMORY_CONFIG": cfg}):
+            ds = _import()
+            ds.recall_detailed_v2 = lambda query, k=5: []
+            candidate = {
+                "type": "project",
+                "description": "Synthetic application field rollout status",
+                "body": "Example application fields shipped to staging.",
+            }
+            for cwd, expected in (
+                (os.path.join(app, "some", "nested", "subdir"), "example-app"),
+                (os.path.join(mobile, "some", "nested", "subdir"), "example-mobile"),
+                (app + "-different", "home"),
+            ):
+                ops = ds.distill([candidate], origin_session_id="sess-cwd-1", cwd=cwd)
+                check("one op emitted", len(ops) == 1)
+                check(f"routed to {expected}, respecting configured root boundaries",
+                      len(ops) == 1 and ops[0]["target_folder"] == expected)
 
 
 def test_unknown_cwd_falls_back_to_home_not_kit():
