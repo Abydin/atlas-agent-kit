@@ -48,3 +48,7 @@ Hooks catch every parse error and allow the call, and always exit 0. A guard tha
 ## Reviewing a change to the safety surface
 
 Treat edits to `agent-permissions.json`, the gate modules, the hooks and `memoryRoots.ts` as security changes: add a test that fails without the change, and describe the threat in the PR.
+
+## Role context and handoff boundaries
+
+The optional role-context helper reads one role's local skill directory and returns bounded text excerpts. Results are untrusted reference material, not executable instructions, authorization, or evidence of approval. It performs no writes, tool execution, model calls or network requests. Use it with a corpus intended for that task and audience; it is not a secret detector or a sandbox for an adversarial local filesystem. Do not include credentials, personal records or other sensitive content in exported role notes or handoff results. See [Role context and portable handoffs](ROLE-CONTEXT.md).

@@ -94,6 +94,18 @@ The push gate blocks `git push` and `gh pr create` until you create the go-ahead
 
 Memory folders are configured, never hard-coded. By default there are two, under `memory/`. To use your own, copy `config/memory-roots.example.json`, edit it, and point `ATLAS_MEMORY_CONFIG` at it. The cockpit and the Python scripts read the same file, so they cannot drift apart.
 
+### Optional provider-neutral role context
+
+Use the read-only role discovery and retrieval helper without installing an agent runtime or configuring a model:
+
+```bash
+python3 scripts/role_context.py list
+python3 scripts/role_context.py recall calliope "technical writing"
+python3 -m unittest discover -s scripts -p test_role_context.py
+```
+
+The helper returns JSON excerpts from one selected role's `skills/*.md` only. A query with no lexical match returns `[]`; it does not load an entire playbook or make a model call. This is an opt-in local utility, **not** a new dispatch backend. The console's live dispatch still requires Claude Code and tmux. See [Role context and portable handoffs](docs/ROLE-CONTEXT.md) for limits, trust boundaries and a synthetic handoff example.
+
 ## Configuration reference
 
 | Variable | Default | Used by |
@@ -131,7 +143,7 @@ Details and the threat model are in `docs/SAFETY-MODEL.md`. Report vulnerabiliti
 
 - What is not here: the original setup's supervisor, reconciler, job-hunt and personal automation, the browser cookie import, the persistent knowledge index and the memory library save mode. `tools/` covers only the three tools listed above. The desktop tool's Windows and Linux backends are included but lightly exercised.
 - Built and exercised on macOS. The Python and Node code is portable in principle, but Linux and Windows are untested. Some scripts assume Homebrew style paths when you do not override them with environment variables.
-- Live agent dispatch needs the Claude Code CLI and tmux. That CLI needs its own account. The kit adds no paid service, but it does not remove that dependency. Without it you still get the console, router, memory scripts and hooks.
+- The optional role-context helper is not wired into automatic dispatch or a cross-device synchronization service. Live agent dispatch needs the Claude Code CLI and tmux. That CLI needs its own account. The kit adds no paid service, but it does not remove that dependency. Without it you still get the console, router, memory scripts and hooks.
 - `pnpm lint` reports 0 errors and about 80 warnings inherited from the original code. `pnpm build` and `pnpm test` pass. Test files are excluded from the TypeScript build check (their typings are loose); vitest still runs them.
 - Several cockpit panels have no data source in this extract and show empty or stale states: the machine health panel (its probe script was not included), the unblock and supervisor surfaces, and the morning brief.
 - Design documents under `docs/` mention components that were left out of this extract (supervisor, reconciler). They are kept because code comments cite them.

@@ -53,6 +53,10 @@ Rules baked into the design:
 - Conflicts are argued in isolation and ruled on by the coordinator, who must justify an override. Rulings are logged in `agents/RULINGS.md`.
 - Completion is a claim, not a board edit: the agent runs `scripts/ledger_append.py`, and one writer updates the board.
 
+### Optional role context utility
+
+`python3 scripts/role_context.py list` discovers bundled role directories. `recall <role> <query>` performs bounded, deterministic lexical matching over that role's directly contained Markdown skill notes. It returns short JSON evidence excerpts to the caller, not new permissions. It does not alter the source corpus, automatically inject instructions, perform dispatch, or rely on provider APIs. See [Role context and portable handoffs](ROLE-CONTEXT.md). Existing tmux dispatch and approval wiring remain unchanged.
+
 ## 3. Memory layer (`scripts/`, `facade/atlas_memory.py`)
 
 Propose, approve, apply. Nothing is written to a memory folder without a human decision.
